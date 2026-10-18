@@ -32,31 +32,31 @@ class AppValidator {
       }
     }
   }
-  static String? licensePlate({
-    String? value,
-  }) {
-    final raw = (value ?? '').replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
+
+  static String? licensePlate({String? value}) {
+    final raw = (value ?? '')
+        .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
+        .toUpperCase();
 
     if (value == null || raw.isEmpty) {
       return "Avtomobil davlat raqmi maydoni bo'sh qolishi mumkin emas";
-    } else if (raw.length < 8) {
-      return "Avtomobil davlat raqmi to'liq kiritilmagan (masalan: 40 A777AA)";
-    } else if (raw.length > 8) {
-      return "Avtomobil davlat raqmi 8 ta belgidan oshmasligi kerak";
-    } else if (!RegExp(r'^\d{2}').hasMatch(raw)) {
+    }  else if (!RegExp(r'^\d{2}').hasMatch(raw)) {
       return "Avtomobil davlat raqmi dastlabki 2 ta belgi raqam bo'lishi kerak";
-    } else if (!RegExp(r'^\d{2}[A-Z]\d{3}[A-Z]{2}$').hasMatch(raw)) {
-      return "Avtomobil davlat raqmi formati noto'g'ri (masalan: 40 A777AA)";
     } else {
       return null;
     }
   }
+
   static String? branchName({String? value}) {
     if (value == null || value.isEmpty) {
       return "Filial nomi maydoni bo'sh qolishi mumkin emas";
     } else {
-      if (value.length >= 7 && value.length < 255) {
+      if (value.length >= 3 && value.length < 25) {
         return null;
+      } else if (value.length < 3) {
+        return "Filial nomi kamida 3 ta belgidan iborat bo'lishi kerak";
+      } else if (value.length > 25) {
+        return "Filial nomi 25 belgidan ko'p bo'lshi mumkin emas";
       } else {
         return "Filial nomi maydoni notug'ri tuldirilgan";
       }
@@ -66,12 +66,26 @@ class AppValidator {
   static String? summa({String? value}) {
     if (value == null || value.isEmpty) {
       return "Pecha stavkasi maydoni bo'sh qolishi mumkin emas";
+    } else if (value.length >= 4 &&
+        value.length < 20 &&
+        RegExp(r'^[0-9]+$').hasMatch(value)) {
+      return null;
+    } else if (!RegExp(r'^[0-9]+$').hasMatch(value)) {
+      return "Pecha stavkasi maydoni raqamdan iborat bo'lishi kerak";
     } else {
-      if (value.length >= 4 && value.length < 20) {
-        return null;
-      } else {
-        return "Pecha stavkasi maydoni notug'ri tuldirilgan";
-      }
+      return "Pecha stavkasi maydoni noto'g'ri to'ldirilgan";
     }
+  }
+  static String? driverName({String? value}) {
+    if (value == null || value.trim().isEmpty) {
+      return "Driver ismi bo'sh qolishi mumkin emas";
+    } else if (!RegExp(r"^[a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ\s'-]+$")
+        .hasMatch(value.trim())) {
+      return "Driver ismini to'g'ri kiriting";
+    } else if (value.trim().isEmpty || value.trim().length > 50) {
+      return "Driver ismi 1 dan 50 tagacha belgi bo'lishi kerak";
+    }
+
+    return null;
   }
 }

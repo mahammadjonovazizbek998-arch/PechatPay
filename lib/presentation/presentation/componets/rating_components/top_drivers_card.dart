@@ -15,7 +15,7 @@ class TopDriversCard extends StatelessWidget {
 
   const TopDriversCard({
     super.key,
-    this.subtitle = "Kunlik eng ko'p muhr olganlar",
+    this.subtitle = "Shu davr uchun eng ko'p muhr olganlar",
   });
 
   /// 53U118RC -> 53 U 118 RC

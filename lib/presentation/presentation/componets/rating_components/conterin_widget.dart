@@ -22,10 +22,18 @@ class ConterinWidget extends StatelessWidget {
         final response = state.statsResponse;
 
         if (response == null) {
-          return const SizedBox.shrink();
+          Expanded(
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: 14.h, horizontal: 14.w),
+              decoration: AppTextFormStyle.container(
+                color: myTheme.unselctedColor,
+                shadow: true,
+              ),
+            ),
+          );
         }
 
-        final data = response.data;
+        final data = response!.data;
         final summary = data.summary;
         final previous = data.previous;
 

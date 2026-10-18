@@ -12,6 +12,7 @@ import '../../../../data/driver_model/driver_noactive_model.dart';
 import '../../../../data/theme/theme_class.dart';
 
 import '../../../../logon/home/homle_cubit.dart';
+import '../dialog/rejection_stamp_dialog.dart';
 import '../dialog/stamp_dialog.dart';
 import 'issuing_a_seal_peges.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -110,7 +111,7 @@ class _TaxisWidgetState extends State<TaxisWidget> {
               color: myTheme.text.withValues(alpha: 0.9),
               size: 16.w,
             ),
-        
+
             trailing: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: .end,
@@ -180,20 +181,21 @@ class _TaxisWidgetState extends State<TaxisWidget> {
                           ? "${widget.driver!.name.split(" ")[0].substring(0, 1)}${widget.driver!.name.split(" ")[1].substring(0, 1)}"
                           : widget.driver!.name
                                 .split(" ")[0]
-                                .substring(0, 2)
+                                .substring(0, 1)
                                 .toUpperCase()
                     : widget.driverNoactiveModel!.name.split(" ").length > 1
                     ? "${widget.driverNoactiveModel!.name.split(" ")[0].substring(0, 1)}${widget.driverNoactiveModel!.name.split(" ")[1].substring(0, 1)}"
                     : widget.driverNoactiveModel!.name
                           .split(" ")[0]
-                          .substring(0, 2)
+                          .substring(0, 1)
                           .toUpperCase(),
                 style: AppTextStyles.style14.copyWith(
                   fontWeight: .bold,
                   color: myTheme.textColor,
                 ),
               ),
-            ), leading: null,
+            ),
+            leading: null,
           ),
           SizedBox(height: 8.h),
           Padding(
@@ -307,33 +309,52 @@ class _TaxisWidgetState extends State<TaxisWidget> {
                         if (_isRequesting &&
                             state is HomleFinish &&
                             state.pechatCreateResponse != null) {
-                          final currentCar =
-                              widget.driver != null &&
-                                  widget.driverNoactiveModel == null
-                              ? widget.driver!.carNumber
-                              : widget.driverNoactiveModel!.carNumber;
 
-                          if (state.pechatCreateResponse!.data?.carNumber
-                                  .replaceAll(' ', '')
-                                  .toUpperCase() ==
-                              currentCar.replaceAll(' ', '').toUpperCase()) {
-                            setState(() => _isRequesting = false);
 
-                            showDialog(
-                              context: context,
-                              builder: (dialogCtx) => StampDialog(
-                                response: state.pechatCreateResponse!,
-                                isActiv: false,
-                              ),
-                              barrierDismissible: false,
-                            ).then((_) {
-                              if (mounted) {
-                                // ignore: use_build_context_synchronously
-                                context
-                                    .read<HomleCubit>()
-                                    .resetPechatResponse();
+                          if (_isRequesting &&
+                              state.pechatCreateResponse != null) {
+
+                            final pechatData = state.pechatCreateResponse!.data;
+
+                            if (pechatData != null) {
+                              setState(() => _isRequesting = false);
+
+                              // Agar bloklangan bo'lsa, car_number tekshirmasdan darhol RejectionStampDialog ochamiz
+                              if (pechatData.isBlocked) {
+                                showDialog(
+                                  context: context,
+                                  builder: (dialogCtx) => RejectionStampDialog(),
+                                  barrierDismissible: false,
+                                ).then((_) {
+                                  if (mounted) {
+                                    // ignore: use_build_context_synchronously
+                                    context.read<HomleCubit>().resetPechatResponse();
+                                  }
+                                });
+                              } else {
+                                // Faqat muvaffaqiyatli holatdagina car_number ni tekshiramiz
+                                final currentCar = widget.driver != null && widget.driverNoactiveModel == null
+                                    ? widget.driver!.carNumber
+                                    : widget.driverNoactiveModel!.carNumber;
+
+                                if (pechatData.carNumber.replaceAll(' ', '').toUpperCase() ==
+                                    currentCar.replaceAll(' ', '').toUpperCase()) {
+                                  showDialog(
+                                    context: context,
+                                    builder: (dialogCtx) => StampDialog(
+                                      response: state.pechatCreateResponse!,
+                                      isActiv: false,
+                                    ),
+                                    barrierDismissible: false,
+                                  ).then((_) {
+                                    if (mounted) {
+                                      // ignore: use_build_context_synchronously
+                                      context.read<HomleCubit>().resetPechatResponse();
+                                    }
+                                  });
+                                }
                               }
-                            });
+                            }
                           }
                         } else if (_isRequesting && state is HomeError) {
                           setState(() => _isRequesting = false);

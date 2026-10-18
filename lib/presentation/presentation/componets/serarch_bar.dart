@@ -100,7 +100,7 @@ class SerarchBar extends SearchDelegate {
         onRefresh: onRefresh,
         onLoading: onLoading,
       );
-    } else if (side < 840) {
+    } else if (side < 790) {
       return SearchSmallTabletView(
         refreshController: _refreshController,
         onRefresh: onRefresh,

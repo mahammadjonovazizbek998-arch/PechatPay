@@ -38,7 +38,7 @@ class DashboardCubit extends Cubit<DashboardState> {
           selectedDate: DateTime.now(),
           selectedIndex: 0,
           statsResponse: null,
-          statisticsBool: true,
+          statisticsBool: false,
         ),
       );
   AuthRepository authRepository = AuthRepository();
@@ -52,14 +52,14 @@ class DashboardCubit extends Cubit<DashboardState> {
           filiallPagel: state.filiallPagel,
           index: index == -1 ? 0 : index,
           chip: state.chip,
-          selectedDate: DateTime.now(),
-          selectedIndex: 0,
+          selectedDate: state.selectedDate,
+          selectedIndex: state.selectedIndex,
           statsResponse: state.statsResponse,
-          statisticsBool: false,
+          statisticsBool: state.statisticsBool,
         ),
       );
     }
-    if (chipIndex != null) {
+  else  if (chipIndex != null) {
       List<ChipModel> newChip = [...state.chip];
       for (int i = 0; i < newChip.length; i++) {
         newChip[i].selected = (i == chipIndex);
@@ -70,10 +70,10 @@ class DashboardCubit extends Cubit<DashboardState> {
           filiallPagel: state.filiallPagel,
           index: state.index,
           chip: newChip,
-          selectedDate: DateTime.now(),
+          selectedDate:state.selectedDate,
           selectedIndex: 0,
           statsResponse: state.statsResponse,
-          statisticsBool: false,
+          statisticsBool: state.statisticsBool,
         ),
       );
     }
@@ -127,14 +127,15 @@ class DashboardCubit extends Cubit<DashboardState> {
       authRepository.dashboard(
         sl<LoginCubit>().state.token!.id,
         "day",
-        //"2026-09-04",
-        "${state.selectedDate.year}-${state.selectedDate.month}-${state.selectedDate.day}",
+        "2026-09-04",
+        //"${state.selectedDate.year}-${state.selectedDate.month}-${state.selectedDate.day}",
         null,
         null,
         null,
         null,
       ),
     ]);
+
     if (response[0] is TokenErorrModel || response[1] is TokenErorrModel) {
       emit(
         DashboardError(
@@ -203,53 +204,64 @@ class DashboardCubit extends Cubit<DashboardState> {
     );
 
     final dynamic response;
-    final year = state.selectedDate.year;
-    final month = state.selectedDate.month.toString().padLeft(2, '0');
-    final day = state.selectedDate.day.toString().padLeft(2, '0');
-    final formattedDate = "$year-$month-$day";
+
+    // Biznes kun 03:00 da boshlanadi, shuning uchun 00:00-03:00 da
+    // "bugun" hali kechagi kun hisoblanadi.
+    final n = DateTime.now().subtract(const Duration(hours: 3));
+    final today = DateTime(n.year, n.month, n.day);
+    final i = state.selectedIndex;
+
+    String two(int v) => v.toString().padLeft(2, '0');
+    String fmt(DateTime d) => "${d.year}-${two(d.month)}-${two(d.day)}";
 
     if (state.chip[4].selected == true) {
-      // Kunlik
+      // Kunlik: bugundan i kun oldin
+      final d = DateTime(today.year, today.month, today.day - i);
+
       response = await authRepository.dashboard(
         key,
         "day",
-        formattedDate,
+        fmt(d),
         null,
         null,
         null,
         null,
       );
     } else if (state.chip[3].selected == true) {
-      // Haftalik (Dushanba - Yakshanba)
-      final monday = state.selectedDate.subtract(
-        Duration(days: state.selectedDate.weekday - 1),
+      // Haftalik: joriy hafta dushanbasidan i hafta oldin
+      final monday = DateTime(
+        today.year,
+        today.month,
+        today.day - (today.weekday - 1) - i * 7,
       );
-      final sunday = monday.add(const Duration(days: 6));
-      final wStart = "${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}";
-      final wEnd = "${sunday.year}-${sunday.month.toString().padLeft(2, '0')}-${sunday.day.toString().padLeft(2, '0')}";
+      final sunday = DateTime(monday.year, monday.month, monday.day + 6);
 
       response = await authRepository.dashboard(
         key,
         "week",
         null,
-        wStart,
-        wEnd,
+        fmt(monday),
+        fmt(sunday),
         null,
         null,
       );
     } else if (state.chip[2].selected == true) {
-      // Oylik
+      // Oylik: bugungi oydan i oy oldin
+      final d = DateTime(today.year, today.month - i, 1);
+
       response = await authRepository.dashboard(
         key,
         "month",
         null,
         null,
         null,
-        state.selectedDate.month.toString(), // <-- Faqat oy raqami (masalan: "10")
-        state.selectedDate.year.toString(),
+        d.month.toString(),
+        d.year.toString(),
       );
     } else if (state.chip[1].selected == true) {
-      // Yillik
+      // Yillik: bugungi yildan i yil oldin
+      final d = DateTime(today.year - i, 1, 1);
+
       response = await authRepository.dashboard(
         key,
         "year",
@@ -257,7 +269,7 @@ class DashboardCubit extends Cubit<DashboardState> {
         null,
         null,
         null,
-        "$year",
+        d.year.toString(),
       );
     } else {
       // Barchasi
@@ -298,7 +310,7 @@ class DashboardCubit extends Cubit<DashboardState> {
         ),
       );
     } else {
-      // Fallback (kutilmagan javob kelganda loadingda qotib qolmasligi uchun)
+      // Kutilmagan javob kelganda loadingda qotib qolmasligi uchun
       emit(
         DashboardFinish(
           chip: state.chip,

@@ -26,6 +26,10 @@ class PechatCreateData {
   final DateTime? createdAt;
   final int  count;
   final int summa;
+  final String latestPechat;
+  final int pauseHours;
+  final String openTime;
+  final bool isBlocked;
 
   const PechatCreateData({
     required this.id,
@@ -39,6 +43,9 @@ class PechatCreateData {
     required this.count,
     required this.summa,
     this.createdAt,
+    required this.latestPechat,
+    required this.openTime,required this.pauseHours,
+    required this.isBlocked,
   });
 
   bool get isNasiya => type == 'nasiya';
@@ -60,6 +67,10 @@ class PechatCreateData {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
+      latestPechat: (json["latest_pechat"]??""),
+      openTime: json['open_time']?.toString() ?? '',
+      pauseHours: (json['pause_hours'] as num?)?.toInt() ?? 0,
+      isBlocked: json["is_blocked"]??false,
     );
   }
 }

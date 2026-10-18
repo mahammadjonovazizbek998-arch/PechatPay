@@ -23,6 +23,8 @@ final bool isActiv;
     final carNum = data?.carNumber ?? "";
     final carPrefix = carNum.length >= 2 ? carNum.substring(0, 2) : carNum;
 
+    return BlocBuilder<HomleCubit, HomleState>(
+  builder: (context, state) {
     return AlertDialog(
       insetPadding: EdgeInsets.symmetric(horizontal: 35.w, vertical: 24.h),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
@@ -275,20 +277,9 @@ final bool isActiv;
           ),
         ),
         SizedBox(height: 10.h),
-        if(isActiv)
-          SizedBox(
-            width: MediaQuery.of(context).size.width,
-            height: 44.h,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: AppTextFormStyle.buttonStyle(
-                background: myTheme.unselctedColor.withValues(alpha: 0.5),
-                foreground: myTheme.text,
-              ),
-              child: Text("Bosh sahifa", style: AppTextStyles.style14),
-            ),
-          ),
       ],
     );
+  },
+);
   }
 }

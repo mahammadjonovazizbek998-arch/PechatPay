@@ -24,9 +24,9 @@ class _HomePegesState extends State<HomePeges> {
 
   bool get isPhone => shortestSide < 600;
 
-  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 840;
+  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 790;
 
-  bool get isTablet => shortestSide >= 840;
+  bool get isTablet => shortestSide >= 790;
 
   @override
   Widget build(BuildContext context) {

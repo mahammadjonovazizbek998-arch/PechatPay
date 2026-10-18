@@ -12,6 +12,103 @@ import '../../../../data/theme/theme_class.dart';
 import '../../../../data/token_model/token_model.dart';
 import '../list_tile.dart';
 
+
+/// Smena vaqtlarini ketma-ket tanlash uchun yordamchi funksiya.
+String _formatShiftTime(TimeOfDay time) {
+  return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+}
+
+TimeOfDay _parseShiftTime(String? value) {
+  if (value == null || value.isEmpty) {
+    return const TimeOfDay(hour: 0, minute: 0);
+  }
+
+  final parts = value.split(':');
+  if (parts.length < 2) {
+    return const TimeOfDay(hour: 0, minute: 0);
+  }
+
+  return TimeOfDay(
+    hour: int.tryParse(parts[0]) ?? 0,
+    minute: int.tryParse(parts[1]) ?? 0,
+  );
+}
+
+TimeOfDay _add12Hours(TimeOfDay time) {
+  return TimeOfDay(
+    hour: (time.hour + 12) % 24,
+    minute: time.minute,
+  );
+}
+
+Future<void> selectShiftTimes({
+  required BuildContext context,
+  required ThemeClass myTheme,
+  required ProfilState profilState,
+  required bool isShift1,
+  required bool isEdit,
+}) async {
+  // Add holatidagi mavjud ishlash tartibini o'zgartirmaymiz.
+  // Edit holatida har bir maydon o'zining saqlangan vaqti bilan ochiladi.
+  final TimeOfDay startInitial = isEdit
+      ? _parseShiftTime(isShift1 ? profilState.shift1Start : profilState.shift2Start)
+      : (isShift1
+      ? _parseShiftTime(profilState.shift1Start)
+      : _parseShiftTime(profilState.shift1End));
+
+  final TimeOfDay? selectedStart = await showTimePicker(
+    context: context,
+    initialTime: startInitial,
+    helpText: isShift1
+        ? 'Kunduzgi smena boshlanish vaqtini tanlang'
+        : 'Kechki smena boshlanish vaqtini tanlang',
+    barrierColor: myTheme.globalBackgroundColor,
+  );
+
+  if (!context.mounted || selectedStart == null) return;
+
+  // Add holatida end start + 12 soat bilan ochiladi.
+  // Edit holatida esa saqlangan end vaqti bilan ochiladi.
+  final TimeOfDay endInitial = isEdit
+      ? _parseShiftTime(isShift1 ? profilState.shift1End : profilState.shift2End)
+      : _add12Hours(selectedStart);
+  final TimeOfDay? selectedEnd = await showTimePicker(
+    context: context,
+    initialTime: endInitial,
+    helpText: isShift1
+        ? 'Kunduzgi smena tugash vaqtini tanlang'
+        : 'Kechki smena tugash vaqtini tanlang',
+    barrierColor: myTheme.globalBackgroundColor,
+  );
+
+  // Cancel bosilsa qiymatlarni o'zgartirmaymiz.
+  if (!context.mounted || selectedEnd == null) return;
+
+  final String start = _formatShiftTime(selectedStart);
+  final String end = _formatShiftTime(selectedEnd);
+  final cubit = context.read<ProfilCubit>();
+
+  if (isShift1) {
+    // S1 tanlanganda S2 qiymatlariga tegilmaydi.
+    cubit.itmeOfDay(
+      profilState.shift2Start ?? '00:00',
+      profilState.shift2End ?? '00:00',
+      start,
+      end,
+      profilState.stampPauseHours,
+    );
+  } else {
+    // S2 tanlanganda S1 qiymatlariga tegilmaydi.
+    cubit.itmeOfDay(
+      start,
+      end,
+      profilState.shift1Start ?? '00:00',
+      profilState.shift1End ?? '00:00',
+      profilState.stampPauseHours,
+    );
+  }
+}
+
 class BranchAddEdi extends StatefulWidget {
   final bool ediAdd;
   final TokenModelApiUserModel? tokenModelApiUserModel;
@@ -35,9 +132,9 @@ class _BranchAddEdiState extends State<BranchAddEdi> {
 
   bool get isPhone => shortestSide < 600;
 
-  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 840;
+  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 790;
 
-  bool get isTablet => shortestSide >= 840;
+  bool get isTablet => shortestSide >= 790;
 
   @override
   Widget build(BuildContext context) {
@@ -503,6 +600,7 @@ class _IsPhoneBranchAddEdiState extends State<IsPhoneBranchAddEdi> {
                         BlocBuilder<ProfilCubit, ProfilState>(
                           builder: (context, profilState) {
                             return TextFormField(
+                              keyboardType: TextInputType.number,
                               onSaved: (saved) {
                                 stampPrice = saved!;
                               },
@@ -701,9 +799,7 @@ class _IsPhoneBranchAddEdiState extends State<IsPhoneBranchAddEdi> {
                                                           ? end.substring(0, 5)
                                                           : end}";
                                                     }
-                                                    return widget.ediAdd
-                                                        ? "06:00 - 18:00"
-                                                        : "00:00 - 00:00";
+                                                    return "00:00 - 00:00";
                                                   })(),
                                                   style: AppTextStyles
                                                       .style14
@@ -715,80 +811,14 @@ class _IsPhoneBranchAddEdiState extends State<IsPhoneBranchAddEdi> {
                                             ),
                                           ),
                                           onTap: () async {
-                                            TimeOfDay? tanlanganVaqt =
-                                            await showTimePicker(
+                                            final profilState = context.read<ProfilCubit>().state;
+                                            await selectShiftTimes(
                                               context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 8,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kunduzgi smenaning boshlanish vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
+                                              myTheme: myTheme,
+                                              profilState: profilState,
+                                              isShift1: true,
+                                              isEdit: widget.ediAdd,
                                             );
-                                            if (!context.mounted) return;
-
-                                            if (tanlanganVaqt != null) {
-                                              String vaqtFormat(
-                                                  TimeOfDay vaqt,) =>
-                                                  "${vaqt.hour
-                                                      .toString()
-                                                      .padLeft(2, '0')}:${vaqt
-                                                      .minute
-                                                      .toString()
-                                                      .padLeft(2, '0')}";
-
-                                              String s1Start = vaqtFormat(
-                                                tanlanganVaqt,
-                                              );
-
-                                              // Shift 1 End (+12 hours)
-                                              int s1EndHour =
-                                                  (tanlanganVaqt.hour +
-                                                      12) %
-                                                      24;
-                                              TimeOfDay s1EndTime =
-                                              TimeOfDay(
-                                                hour: s1EndHour,
-                                                minute: tanlanganVaqt
-                                                    .minute,
-                                              );
-                                              String s1End = vaqtFormat(
-                                                s1EndTime,
-                                              );
-
-                                              // Shift 2 Start = Shift 1 End
-                                              String s2Start = s1End;
-
-                                              // Shift 2 End (+12 hours from Shift 2 Start)
-                                              int s2EndHour =
-                                                  (s1EndTime.hour + 12) %
-                                                      24;
-                                              TimeOfDay s2EndTime =
-                                              TimeOfDay(
-                                                hour: s2EndHour,
-                                                minute:
-                                                s1EndTime.minute,
-                                              );
-                                              String s2End = vaqtFormat(
-                                                s2EndTime,
-                                              );
-
-                                              context
-                                                  .read<ProfilCubit>()
-                                                  .itmeOfDay(
-                                                s2Start,
-                                                s2End,
-                                                s1Start,
-                                                s1End,
-                                                profilState
-                                                    .stampPauseHours,
-                                              );
-
-                                              formState.didChange(s1Start);
-                                            }
                                           },
                                         ),
                                         selected: Text(
@@ -965,9 +995,7 @@ class _IsPhoneBranchAddEdiState extends State<IsPhoneBranchAddEdi> {
                                                           ? end.substring(0, 5)
                                                           : end}";
                                                     }
-                                                    return widget.ediAdd
-                                                        ? "17:00 - 06:00"
-                                                        : "00:00 - 00:00";
+                                                    return "00:00 - 00:00";
                                                   })(),
                                                   style: AppTextStyles
                                                       .style14
@@ -979,66 +1007,14 @@ class _IsPhoneBranchAddEdiState extends State<IsPhoneBranchAddEdi> {
                                             ),
                                           ),
                                           onTap: () async {
-                                            TimeOfDay? tanlanganVaqt =
-                                            await showTimePicker(
+                                            final profilState = context.read<ProfilCubit>().state;
+                                            await selectShiftTimes(
                                               context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 20,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kechki smenani boshlanish vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
+                                              myTheme: myTheme,
+                                              profilState: profilState,
+                                              isShift1: false,
+                                              isEdit: widget.ediAdd,
                                             );
-                                            if (!context.mounted) return;
-                                            TimeOfDay? tanlanganVaqt1 =
-                                            await showTimePicker(
-                                              context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 8,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kechki smenani tugash vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
-                                            );
-                                            if (!context.mounted) return;
-
-                                            if (tanlanganVaqt != null &&
-                                                tanlanganVaqt1 != null) {
-                                              String vaqtFormat(
-                                                  TimeOfDay vaqt,) =>
-                                                  "${vaqt.hour
-                                                      .toString()
-                                                      .padLeft(2, '0')}:${vaqt
-                                                      .minute
-                                                      .toString()
-                                                      .padLeft(2, '0')}";
-
-                                              String sStart = vaqtFormat(
-                                                tanlanganVaqt,
-                                              );
-                                              String sEnd = vaqtFormat(
-                                                tanlanganVaqt1,
-                                              );
-
-                                              context
-                                                  .read<ProfilCubit>()
-                                                  .itmeOfDay(
-                                                sStart,
-                                                sEnd,
-                                                profilState.shift1Start,
-                                                profilState.shift1End,
-                                                profilState
-                                                    .stampPauseHours,
-                                              );
-
-                                              formState.didChange(sStart);
-                                            }
                                           },
                                         ),
                                         selected: Text(
@@ -2227,6 +2203,7 @@ class _IsSmallTabletBranchAddEdiState extends State<IsSmallTabletBranchAddEdi> {
                         BlocBuilder<ProfilCubit, ProfilState>(
                           builder: (context, profilState) {
                             return TextFormField(
+                              keyboardType: TextInputType.number,
                               onSaved: (saved) {
                                 stampPrice = saved!;
                               },
@@ -2425,9 +2402,7 @@ class _IsSmallTabletBranchAddEdiState extends State<IsSmallTabletBranchAddEdi> {
                                                           ? end.substring(0, 5)
                                                           : end}";
                                                     }
-                                                    return widget.ediAdd
-                                                        ? "06:00 - 18:00"
-                                                        : "00:00 - 00:00";
+                                                    return "00:00 - 00:00";
                                                   })(),
                                                   style: AppTextStyles
                                                       .style14
@@ -2439,80 +2414,14 @@ class _IsSmallTabletBranchAddEdiState extends State<IsSmallTabletBranchAddEdi> {
                                             ),
                                           ),
                                           onTap: () async {
-                                            TimeOfDay? tanlanganVaqt =
-                                            await showTimePicker(
+                                            final profilState = context.read<ProfilCubit>().state;
+                                            await selectShiftTimes(
                                               context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 8,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kunduzgi smenaning boshlanish vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
+                                              myTheme: myTheme,
+                                              profilState: profilState,
+                                              isShift1: true,
+                                              isEdit: widget.ediAdd,
                                             );
-                                            if (!context.mounted) return;
-
-                                            if (tanlanganVaqt != null) {
-                                              String vaqtFormat(
-                                                  TimeOfDay vaqt,) =>
-                                                  "${vaqt.hour
-                                                      .toString()
-                                                      .padLeft(2, '0')}:${vaqt
-                                                      .minute
-                                                      .toString()
-                                                      .padLeft(2, '0')}";
-
-                                              String s1Start = vaqtFormat(
-                                                tanlanganVaqt,
-                                              );
-
-                                              // Shift 1 End (+12 hours)
-                                              int s1EndHour =
-                                                  (tanlanganVaqt.hour +
-                                                      12) %
-                                                      24;
-                                              TimeOfDay s1EndTime =
-                                              TimeOfDay(
-                                                hour: s1EndHour,
-                                                minute: tanlanganVaqt
-                                                    .minute,
-                                              );
-                                              String s1End = vaqtFormat(
-                                                s1EndTime,
-                                              );
-
-                                              // Shift 2 Start = Shift 1 End
-                                              String s2Start = s1End;
-
-                                              // Shift 2 End (+12 hours from Shift 2 Start)
-                                              int s2EndHour =
-                                                  (s1EndTime.hour + 12) %
-                                                      24;
-                                              TimeOfDay s2EndTime =
-                                              TimeOfDay(
-                                                hour: s2EndHour,
-                                                minute:
-                                                s1EndTime.minute,
-                                              );
-                                              String s2End = vaqtFormat(
-                                                s2EndTime,
-                                              );
-
-                                              context
-                                                  .read<ProfilCubit>()
-                                                  .itmeOfDay(
-                                                s2Start,
-                                                s2End,
-                                                s1Start,
-                                                s1End,
-                                                profilState
-                                                    .stampPauseHours,
-                                              );
-
-                                              formState.didChange(s1Start);
-                                            }
                                           },
                                         ),
                                         selected: Text(
@@ -2689,9 +2598,7 @@ class _IsSmallTabletBranchAddEdiState extends State<IsSmallTabletBranchAddEdi> {
                                                           ? end.substring(0, 5)
                                                           : end}";
                                                     }
-                                                    return widget.ediAdd
-                                                        ? "17:00 - 06:00"
-                                                        : "00:00 - 00:00";
+                                                    return "00:00 - 00:00";
                                                   })(),
                                                   style: AppTextStyles
                                                       .style14
@@ -2703,66 +2610,14 @@ class _IsSmallTabletBranchAddEdiState extends State<IsSmallTabletBranchAddEdi> {
                                             ),
                                           ),
                                           onTap: () async {
-                                            TimeOfDay? tanlanganVaqt =
-                                            await showTimePicker(
+                                            final profilState = context.read<ProfilCubit>().state;
+                                            await selectShiftTimes(
                                               context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 20,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kechki smenani boshlanish vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
+                                              myTheme: myTheme,
+                                              profilState: profilState,
+                                              isShift1: false,
+                                              isEdit: widget.ediAdd,
                                             );
-                                            if (!context.mounted) return;
-                                            TimeOfDay? tanlanganVaqt1 =
-                                            await showTimePicker(
-                                              context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 8,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kechki smenani tugash vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
-                                            );
-                                            if (!context.mounted) return;
-
-                                            if (tanlanganVaqt != null &&
-                                                tanlanganVaqt1 != null) {
-                                              String vaqtFormat(
-                                                  TimeOfDay vaqt,) =>
-                                                  "${vaqt.hour
-                                                      .toString()
-                                                      .padLeft(2, '0')}:${vaqt
-                                                      .minute
-                                                      .toString()
-                                                      .padLeft(2, '0')}";
-
-                                              String sStart = vaqtFormat(
-                                                tanlanganVaqt,
-                                              );
-                                              String sEnd = vaqtFormat(
-                                                tanlanganVaqt1,
-                                              );
-
-                                              context
-                                                  .read<ProfilCubit>()
-                                                  .itmeOfDay(
-                                                sStart,
-                                                sEnd,
-                                                profilState.shift1Start,
-                                                profilState.shift1End,
-                                                profilState
-                                                    .stampPauseHours,
-                                              );
-
-                                              formState.didChange(sStart);
-                                            }
                                           },
                                         ),
                                         selected: Text(
@@ -3700,1062 +3555,882 @@ class _IsTabletBranchAddEdiState extends State<IsTabletBranchAddEdi> {
             padding: .symmetric(vertical: 16.h, horizontal: 16.w),
             child: CustomScrollView(
               slivers: [
-                SliverToBoxAdapter(child: Row(children: [Flexible(child:Column(children: [
-                  Container(
-                    padding: .symmetric(vertical: 16.h, horizontal: 16.w),
-                    decoration: AppTextFormStyle.container(
-                      color: myTheme.textColor,
-                      shadow: true,
-                      borderColor: myTheme.unselctedColor.withValues(
-                        alpha: 0.5,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        Row(
-                          children: [
-                            ContainerWidget(
-                              vertical: 40.h,
-                              horizontal: 38.w,
-                              assets: "assets/img_29.png",
-                              assetsHorizontal: 20.w,
-                              assetsVertical: 20.h,
-                              assetsColor: myTheme.globalColor,
-                              boxDecoration: AppTextFormStyle.container(
-                                color: myTheme.globalColor.withValues(
-                                  alpha: 0.09,
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 5.w),
-                            Text(
-                              maxLines: 2,
-                              textAlign: .start,
-                              "ASOSIY IDENTIFIKATORLAR",
-                              style: AppTextStyles.style12.copyWith(
-                                color: myTheme.text,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 10.h),
-                        Text(
-                          maxLines: 2,
-                          textAlign: .start,
-                          "Filial nomi",
-                          style: AppTextStyles.style13.copyWith(
-                            color: myTheme.text,
-                            fontWeight: .bold,
-                          ),
-                        ),
-                        SizedBox(height: 5.h),
-                        BlocBuilder<ProfilCubit, ProfilState>(
-                          builder: (context, profilState) {
-                            return TextFormField(
-                              onSaved: (saved) {
-                                name = saved!;
-                              },
-                              initialValue: widget.ediAdd
-                                  ? widget.tokenModelApiUserModel != null
-                                  ? widget
-                                  .tokenModelApiUserModel!
-                                  .name
-                                  : holat.token?.name
-                                  : null,
-                              style: AppTextStyles.style14.copyWith(
-                                color: myTheme.text,
-                              ),
-                              decoration: AppTextFormStyle.textFormFild(
-                                errorText: profilState is ProfilError
-                                    ? profilState.tokenErorrModel.data !=
-                                    null
-                                    ? profilState
-                                    .tokenErorrModel
-                                    .data!
-                                    .name
-                                    .isNotEmpty
-                                    ? profilState
-                                    .tokenErorrModel
-                                    .data!
-                                    .name[0]
-                                    : null
-                                    : null
-                                    : null,
-                                color: myTheme.unselctedColor,
-                                text: "Masalan, PechatPay — Yunusobod",
-                                prefix: Padding(
-                                  padding: EdgeInsets.only(
-                                    left: 12.w,
-                                    right: 8.w,
-                                  ),
-                                  child: Image.asset(
-                                    "assets/shop.png",
-                                    width: 16.w,
-                                    color: myTheme.text,
-                                  ),
-                                ),
-                              ),
-                              validator: (value) =>
-                                  AppValidator.branchName(value: value),
-                              onChanged: (value) {},
-                            );
-                          },
-                        ),
-                        SizedBox(height: 10.h),
-                        Text(
-                          maxLines: 2,
-                          textAlign: .start,
-                          "Aloqa telefon raqamia",
-                          style: AppTextStyles.style13.copyWith(
-                            color: myTheme.text,
-                            fontWeight: .bold,
-                          ),
-                        ),
-                        SizedBox(height: 5.h),
-                        BlocBuilder<ProfilCubit, ProfilState>(
-                          builder: (context, profilState) {
-                            return TextFormField(
-                              onSaved: (saved) {
-                                phone = saved!;
-                              },
-                              textAlign: .start,
-                              keyboardType: .phone,
-                              initialValue: widget.ediAdd
-                                  ? widget.tokenModelApiUserModel != null
-                                  ? widget
-                                  .tokenModelApiUserModel!
-                                  .phone
-                                  .substring(
-                                4,
-                                widget
-                                    .tokenModelApiUserModel!
-                                    .phone
-                                    .length,
-                              )
-                                  : holat.token?.phone.substring(
-                                4,
-                                holat.token?.phone.length,
-                              )
-                                  : null,
-                              style: AppTextStyles.style14.copyWith(
-                                color: myTheme.text,
-                              ),
-                              decoration: AppTextFormStyle.textFormFild(
-                                errorText: profilState is ProfilError
-                                    ? profilState.tokenErorrModel.data !=
-                                    null
-                                    ? profilState
-                                    .tokenErorrModel
-                                    .data!
-                                    .phone
-                                    .isNotEmpty
-                                    ? profilState
-                                    .tokenErorrModel
-                                    .data!
-                                    .phone[0]
-                                    : null
-                                    : null
-                                    : null,
-                                color: myTheme.unselctedColor,
-                                text: "90 123 45 67",
-                                prefix: Padding(
-                                  padding: EdgeInsets.only(
-                                    left: 12.w,
-                                    right: 8.w,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: .min,
-                                    children: [
-                                      Icon(
-                                        Icons.phone_outlined,
-                                        size: 20.w,
-                                        color: myTheme.unselctedColor,
-                                      ),
-                                      SizedBox(width: 5.w),
-                                      Text(
-                                        "+998",
-                                        style: AppTextStyles.style14
-                                            .copyWith(color: myTheme.text),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              validator: (value) =>
-                                  AppValidator.phone(value: value),
-
-                              onChanged: (value) {},
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ), SizedBox(height: 16.h), Container(
-                    padding: .symmetric(vertical: 16.h, horizontal: 16.w),
-                    decoration: AppTextFormStyle.container(
-                      color: myTheme.textColor,
-                      shadow: true,
-                      borderColor: myTheme.unselctedColor.withValues(
-                        alpha: 0.5,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        Row(
-                          children: [
-                            ContainerWidget(
-                              vertical: 40.h,
-                              horizontal: 38.w,
-                              assets: "assets/img_20.png",
-                              assetsHorizontal: 20.w,
-                              assetsVertical: 20.h,
-                              assetsColor: myTheme.globalColor,
-                              boxDecoration: AppTextFormStyle.container(
-                                color: myTheme.globalColor.withValues(
-                                  alpha: 0.09,
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 5.w),
-                            Text(
-                              maxLines: 2,
-                              textAlign: .start,
-                              "PECHAT (MUHR) STAVKASI",
-                              style: AppTextStyles.style12.copyWith(
-                                color: myTheme.text,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 10.h),
-                        Text(
-                          maxLines: 2,
-                          textAlign: .start,
-                          "1 ta muhr nominal hisob qiymati",
-                          style: AppTextStyles.style13.copyWith(
-                            color: myTheme.text,
-                            fontWeight: .bold,
-                          ),
-                        ),
-                        SizedBox(height: 5.h),
-                        BlocBuilder<ProfilCubit, ProfilState>(
-                          builder: (context, profilState) {
-                            return TextFormField(
-                              onSaved: (saved) {
-                                stampPrice = saved!;
-                              },
-                              initialValue: widget.ediAdd
-                                  ? widget.tokenModelApiUserModel != null
-                                  ? widget
-                                  .tokenModelApiUserModel!
-                                  .stampPrice
-                                  .toString()
-                                  : holat.token?.stampPrice.toString()
-                                  : null,
-                              style: AppTextStyles.style14.copyWith(
-                                color: myTheme.text,
-                              ),
-                              decoration: AppTextFormStyle.textFormFild(
-                                errorText: profilState is ProfilError
-                                    ? profilState.tokenErorrModel.data !=
-                                    null
-                                    ? profilState
-                                    .tokenErorrModel
-                                    .data!
-                                    .stampPrice
-                                    .isNotEmpty
-                                    ? profilState
-                                    .tokenErorrModel
-                                    .data!
-                                    .stampPrice[0]
-                                    : null
-                                    : null
-                                    : null,
-                                suffix: Container(
-                                  width: 90.w,
-                                  height: 38.h,
-                                  alignment: .center,
-                                  margin: .symmetric(
-                                    horizontal: 5.w,
-                                    vertical: 5.h,
-                                  ),
-                                  decoration: AppTextFormStyle.container(
-                                    color: myTheme.unselctedColor
-                                        .withValues(alpha: 0.1),
-                                  ),
-                                  child: Text(
-                                    "UZS / MUHR",
-                                    style: AppTextStyles.style12.copyWith(
-                                      color: myTheme.globalColor,
-                                    ),
-                                  ),
-                                ),
-                                color: myTheme.unselctedColor,
-                                text: "Masalan, 50 000",
-                                prefix: Padding(
-                                  padding: EdgeInsets.only(
-                                    left: 12.w,
-                                    right: 8.w,
-                                  ),
-                                  child: Image.asset(
-                                    "assets/img_15.png",
-                                    width: 16.w,
-                                    color: myTheme.text,
-                                  ),
-                                ),
-                              ),
-                              validator: (value) =>
-                                  AppValidator.summa(value: value),
-                              onChanged: (value) {},
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),SizedBox(height: 16.h),Container(
-                    padding: .symmetric(vertical: 16.h, horizontal: 16.w),
-                    decoration: AppTextFormStyle.container(
-                      color: myTheme.textColor,
-                      shadow: true,
-                      borderColor: myTheme.unselctedColor.withValues(
-                        alpha: 0.5,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        Row(
-                          children: [
-                            ContainerWidget(
-                              vertical: 40.h,
-                              horizontal: 38.w,
-                              assets: "assets/img_32.png",
-                              assetsHorizontal: 20.w,
-                              assetsVertical: 20.h,
-                              assetsColor: myTheme.globalColor,
-                              boxDecoration: AppTextFormStyle.container(
-                                color: myTheme.globalColor.withValues(
-                                  alpha: 0.09,
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 5.w),
-                            Text(
-                              maxLines: 2,
-                              textAlign: .start,
-                              "SMENALAR ALMASHISH VAQTLARI",
-                              style: AppTextStyles.style12.copyWith(
-                                color: myTheme.text,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 10.h),
-                        Container(
-                          decoration: AppTextFormStyle.container(
-                            color: myTheme.text.withValues(alpha: 0.09),
-                          ),
-                          child: BlocBuilder<ProfilCubit, ProfilState>(
-                            builder: (context, profilState) {
-                              return FormField<String>(
-                                initialValue: profilState.shift1Start,
-                                validator: (value) {
-                                  if (profilState.shift1Start == null ||
-                                      profilState.shift1Start!.isEmpty ||
-                                      profilState.shift1End == null ||
-                                      profilState.shift1End!.isEmpty ||
-                                      profilState.shift1Start == "00:00" ||
-                                      profilState.shift1Start ==
-                                          "00:00:00") {
-                                    return "Iltimos, kunduzgi smena vaqtini tanlang!";
-                                  }
-                                  return null;
-                                },
-                                builder: (FormFieldState<String> formState) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                    children: [
-                                      ListTileWidget(
-                                        icoBool: false,
-                                        peding: true,
-                                        color: myTheme.unselctedColor,
-                                        trailing: GestureDetector(
-                                          child: Container(
-                                            width: 120.w,
-                                            decoration:
-                                            AppTextFormStyle.container(
-                                              color: myTheme.textColor,
-                                            ),
-                                            padding: .symmetric(
-                                              vertical: 8.h,
-                                              horizontal: 6.w,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                Text(
-                                                  (() {
-                                                    final start =
-                                                    profilState
-                                                        .shift1Start
-                                                        ?.isNotEmpty ==
-                                                        true &&
-                                                        profilState
-                                                            .shift1Start !=
-                                                            "00:00:00"
-                                                        ? profilState
-                                                        .shift1Start
-                                                        : widget
-                                                        .tokenModelApiUserModel
-                                                        ?.shift1Start;
-                                                    final end =
-                                                    profilState
-                                                        .shift1End
-                                                        ?.isNotEmpty ==
-                                                        true &&
-                                                        profilState
-                                                            .shift1End !=
-                                                            "00:00:00"
-                                                        ? profilState
-                                                        .shift1End
-                                                        : widget
-                                                        .tokenModelApiUserModel
-                                                        ?.shift1End;
-
-                                                    if (start != null &&
-                                                        end != null &&
-                                                        start.isNotEmpty &&
-                                                        end.isNotEmpty &&
-                                                        start !=
-                                                            "00:00:00") {
-                                                      return "${start.length >= 5 ? start.substring(0, 5) : start} - ${end.length >= 5 ? end.substring(0, 5) : end}";
-                                                    }
-                                                    return widget.ediAdd
-                                                        ? "06:00 - 18:00"
-                                                        : "00:00 - 00:00";
-                                                  })(),
-                                                  style: AppTextStyles
-                                                      .style14
-                                                      .copyWith(
-                                                    color: myTheme.text,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          onTap: () async {
-                                            TimeOfDay? tanlanganVaqt =
-                                            await showTimePicker(
-                                              context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 8,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kunduzgi smenaning boshlanish vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
-                                            );
-                                            if (!context.mounted) return;
-
-                                            if (tanlanganVaqt != null) {
-                                              String vaqtFormat(
-                                                  TimeOfDay vaqt,
-                                                  ) =>
-                                                  "${vaqt.hour.toString().padLeft(2, '0')}:${vaqt.minute.toString().padLeft(2, '0')}";
-
-                                              String s1Start = vaqtFormat(
-                                                tanlanganVaqt,
-                                              );
-
-                                              // Shift 1 End (+12 hours)
-                                              int s1EndHour =
-                                                  (tanlanganVaqt.hour +
-                                                      12) %
-                                                      24;
-                                              TimeOfDay s1EndTime =
-                                              TimeOfDay(
-                                                hour: s1EndHour,
-                                                minute: tanlanganVaqt
-                                                    .minute,
-                                              );
-                                              String s1End = vaqtFormat(
-                                                s1EndTime,
-                                              );
-
-                                              // Shift 2 Start = Shift 1 End
-                                              String s2Start = s1End;
-
-                                              // Shift 2 End (+12 hours from Shift 2 Start)
-                                              int s2EndHour =
-                                                  (s1EndTime.hour + 12) %
-                                                      24;
-                                              TimeOfDay s2EndTime =
-                                              TimeOfDay(
-                                                hour: s2EndHour,
-                                                minute:
-                                                s1EndTime.minute,
-                                              );
-                                              String s2End = vaqtFormat(
-                                                s2EndTime,
-                                              );
-
-                                              context
-                                                  .read<ProfilCubit>()
-                                                  .itmeOfDay(
-                                                s2Start,
-                                                s2End,
-                                                s1Start,
-                                                s1End,
-                                                profilState
-                                                    .stampPauseHours,
-                                              );
-
-                                              formState.didChange(s1Start);
-                                            }
-                                          },
-                                        ),
-                                        selected: Text(
-                                          textAlign: .start,
-                                          "Kunduzgi smena",
-                                          style: AppTextStyles.style14
-                                              .copyWith(
-                                            fontWeight: .bold,
-                                            color: myTheme.text,
-                                          ),
-                                        ),
-                                        unselected: Text(
-                                          textAlign: .start,
-                                          "1-navbatchi guruhi",
-                                          style: AppTextStyles.style12
-                                              .copyWith(
-                                            fontWeight: .w500,
-                                            color: myTheme.text
-                                                .withValues(alpha: 0.8),
-                                          ),
-                                        ),
-                                        leading: ContainerWidget(
-                                          vertical: 46.h,
-                                          horizontal: 44.w,
-                                          assets: "assets/img_33.png",
-                                          assetsHorizontal: 16.75,
-                                          assetsVertical: 17.5,
-                                          assetsColor: myTheme.shiftColor,
-                                          boxDecoration:
-                                          AppTextFormStyle.container(
-                                            color: myTheme.shiftColor
-                                                .withValues(alpha: 0.1),
-                                          ),
-                                        ),
-                                      ),
-                                      (() {
-                                        final apiError =
-                                        profilState is ProfilError &&
-                                            profilState
-                                                .tokenErorrModel
-                                                .data !=
-                                                null
-                                            ? (profilState
-                                            .tokenErorrModel
-                                            .data!
-                                            .shift1Start
-                                            .isNotEmpty
-                                            ? profilState
-                                            .tokenErorrModel
-                                            .data!
-                                            .shift1Start[0]
-                                            : profilState
-                                            .tokenErorrModel
-                                            .data!
-                                            .shift1End
-                                            .isNotEmpty
-                                            ? profilState
-                                            .tokenErorrModel
-                                            .data!
-                                            .shift1End[0]
-                                            : null)
-                                            : null;
-                                        final displayError =
-                                            formState.errorText ?? apiError;
-
-                                        if (formState.hasError ||
-                                            apiError != null) {
-                                          return Padding(
-                                            padding: EdgeInsets.only(
-                                              top: 6.h,
-                                              left: 16.w,
-                                            ),
-                                            child: Text(
-                                              displayError ?? "",
-                                              style: TextStyle(
-                                                color: Colors.red,
-                                                fontSize: 12.sp,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                        return const SizedBox.shrink();
-                                      })(),
-                                    ],
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                        SizedBox(height: 10.h),
-                        Container(
-                          decoration: AppTextFormStyle.container(
-                            color: myTheme.text.withValues(alpha: 0.09),
-                          ),
-                          child: BlocBuilder<ProfilCubit, ProfilState>(
-                            builder: (context, profilState) {
-                              return FormField<String>(
-                                initialValue: profilState.shift2Start,
-                                validator: (value) {
-                                  if (profilState.shift2Start == null ||
-                                      profilState.shift2Start!.isEmpty ||
-                                      profilState.shift2End == null ||
-                                      profilState.shift2End!.isEmpty ||
-                                      profilState.shift2Start == "00:00" ||
-                                      profilState.shift2Start ==
-                                          "00:00:00") {
-                                    return "Iltimos, kechki smena vaqtini tanlang!";
-                                  }
-                                  return null;
-                                },
-                                builder: (FormFieldState<String> formState) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                    children: [
-                                      ListTileWidget(
-                                        icoBool: false,
-                                        peding: true,
-                                        color: myTheme.unselctedColor,
-                                        trailing: GestureDetector(
-                                          child: Container(
-                                            width: 120.w,
-                                            decoration:
-                                            AppTextFormStyle.container(
-                                              color: myTheme.textColor,
-                                            ),
-                                            padding: .symmetric(
-                                              vertical: 8.h,
-                                              horizontal: 6.w,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                Text(
-                                                  (() {
-                                                    final start =
-                                                    profilState
-                                                        .shift2Start
-                                                        ?.isNotEmpty ==
-                                                        true &&
-                                                        profilState
-                                                            .shift2Start !=
-                                                            "00:00:00"
-                                                        ? profilState
-                                                        .shift2Start
-                                                        : widget
-                                                        .tokenModelApiUserModel
-                                                        ?.shift2Start;
-                                                    final end =
-                                                    profilState
-                                                        .shift2End
-                                                        ?.isNotEmpty ==
-                                                        true &&
-                                                        profilState
-                                                            .shift2End !=
-                                                            "00:00:00"
-                                                        ? profilState
-                                                        .shift2End
-                                                        : widget
-                                                        .tokenModelApiUserModel
-                                                        ?.shift2End;
-
-                                                    if (start != null &&
-                                                        end != null &&
-                                                        start.isNotEmpty &&
-                                                        end.isNotEmpty &&
-                                                        start !=
-                                                            "00:00:00") {
-                                                      return "${start.length >= 5 ? start.substring(0, 5) : start} - ${end.length >= 5 ? end.substring(0, 5) : end}";
-                                                    }
-                                                    return widget.ediAdd
-                                                        ? "17:00 - 06:00"
-                                                        : "00:00 - 00:00";
-                                                  })(),
-                                                  style: AppTextStyles
-                                                      .style14
-                                                      .copyWith(
-                                                    color: myTheme.text,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          onTap: () async {
-                                            TimeOfDay? tanlanganVaqt =
-                                            await showTimePicker(
-                                              context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 20,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kechki smenani boshlanish vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
-                                            );
-                                            if (!context.mounted) return;
-                                            TimeOfDay? tanlanganVaqt1 =
-                                            await showTimePicker(
-                                              context: context,
-                                              initialTime:
-                                              const TimeOfDay(
-                                                hour: 8,
-                                                minute: 0,
-                                              ),
-                                              helpText:
-                                              "Kechki smenani tugash vaqtini tanlang",
-                                              barrierColor: myTheme
-                                                  .globalBackgroundColor,
-                                            );
-                                            if (!context.mounted) return;
-
-                                            if (tanlanganVaqt != null &&
-                                                tanlanganVaqt1 != null) {
-                                              String vaqtFormat(
-                                                  TimeOfDay vaqt,
-                                                  ) =>
-                                                  "${vaqt.hour.toString().padLeft(2, '0')}:${vaqt.minute.toString().padLeft(2, '0')}";
-
-                                              String sStart = vaqtFormat(
-                                                tanlanganVaqt,
-                                              );
-                                              String sEnd = vaqtFormat(
-                                                tanlanganVaqt1,
-                                              );
-
-                                              context
-                                                  .read<ProfilCubit>()
-                                                  .itmeOfDay(
-                                                sStart,
-                                                sEnd,
-                                                profilState.shift1Start,
-                                                profilState.shift1End,
-                                                profilState
-                                                    .stampPauseHours,
-                                              );
-
-                                              formState.didChange(sStart);
-                                            }
-                                          },
-                                        ),
-                                        selected: Text(
-                                          textAlign: .start,
-                                          "Tungi smena",
-                                          style: AppTextStyles.style14
-                                              .copyWith(
-                                            fontWeight: .bold,
-                                            color: myTheme.text,
-                                          ),
-                                        ),
-                                        unselected: Text(
-                                          textAlign: .start,
-                                          "2-navbatchi guruhi",
-                                          style: AppTextStyles.style12
-                                              .copyWith(
-                                            fontWeight: .w500,
-                                            color: myTheme.text
-                                                .withValues(alpha: 0.8),
-                                          ),
-                                        ),
-                                        leading: ContainerWidget(
-                                          vertical: 46.h,
-                                          horizontal: 44.w,
-                                          assets: "assets/img_34.png",
-                                          assetsHorizontal: 16.75,
-                                          assetsVertical: 17.5,
-                                          assetsColor: myTheme.globalColor,
-                                          boxDecoration:
-                                          AppTextFormStyle.container(
-                                            color: myTheme.globalColor
-                                                .withValues(alpha: 0.1),
-                                          ),
-                                        ),
-                                      ),
-                                      (() {
-                                        final apiError2 =
-                                        profilState is ProfilError &&
-                                            profilState
-                                                .tokenErorrModel
-                                                .data !=
-                                                null
-                                            ? (profilState
-                                            .tokenErorrModel
-                                            .data!
-                                            .shift2Start
-                                            .isNotEmpty
-                                            ? profilState
-                                            .tokenErorrModel
-                                            .data!
-                                            .shift2Start[0]
-                                            : profilState
-                                            .tokenErorrModel
-                                            .data!
-                                            .shift2End
-                                            .isNotEmpty
-                                            ? profilState
-                                            .tokenErorrModel
-                                            .data!
-                                            .shift2End[0]
-                                            : null)
-                                            : null;
-                                        final displayError2 =
-                                            formState.errorText ??
-                                                apiError2;
-
-                                        if (formState.hasError ||
-                                            apiError2 != null) {
-                                          return Padding(
-                                            padding: EdgeInsets.only(
-                                              top: 6.h,
-                                              left: 16.w,
-                                            ),
-                                            child: Text(
-                                              displayError2 ?? "",
-                                              style: TextStyle(
-                                                color: Colors.red,
-                                                fontSize: 12.sp,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                        return const SizedBox.shrink();
-                                      })(),
-                                    ],
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                ],)),
-                SizedBox(width: 16.w,),  Flexible(child:
-                  Column(children: [ Container(
-                  padding: .symmetric(vertical: 16.h, horizontal: 16.w),
-                  decoration: AppTextFormStyle.container(
-                    color: myTheme.textColor,
-                    shadow: true,
-                    borderColor: myTheme.unselctedColor.withValues(
-                      alpha: 0.5,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    children: [
-                      Row(
-                        children: [
-                          ContainerWidget(
-                            vertical: 40.h,
-                            horizontal: 38.w,
-                            assets: "assets/img_36.png",
-                            assetsHorizontal: 20.w,
-                            assetsVertical: 20.h,
-                            assetsColor: myTheme.globalColor,
-                            boxDecoration: AppTextFormStyle.container(
-                              color: myTheme.globalColor.withValues(
-                                alpha: 0.09,
-                              ),
-                            ),
-                          ),
-                          SizedBox(width: 5.w),
-                          Flexible(
-                            child: Text(
-                              maxLines: 1,overflow: .ellipsis,
-                              textAlign: .start,
-                              "QAYTA MUHR BERISH CHEKLOVI (ANTISPAM)",
-                              style: AppTextStyles.style12.copyWith(
-                                color: myTheme.text,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 10.h),
-                      Text(
-                        maxLines: 2,
-                        textAlign: .start,
-                        "Qayta muhr berish cheklovi (antispam)",
-                        style: AppTextStyles.style12.copyWith(
-                          color: myTheme.text,
-                        ),
-                      ),
-                      SizedBox(height: 5.h),
+                SliverToBoxAdapter(child: Row(crossAxisAlignment: .start,
+                  children: [
+                    Flexible(child:Column(children: [
                       Container(
+                        padding: .symmetric(vertical: 16.h, horizontal: 16.w),
                         decoration: AppTextFormStyle.container(
-                          color: myTheme.text.withValues(alpha: 0.1),
+                          color: myTheme.textColor,
+                          shadow: true,
+                          borderColor: myTheme.unselctedColor.withValues(
+                            alpha: 0.5,
+                          ),
                         ),
-                        child: BlocBuilder<ProfilCubit, ProfilState>(
-                          builder: (context, profilState) {
-                            return Row(
-                              mainAxisAlignment: .spaceBetween,
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          children: [
+                            Row(
                               children: [
-                                Row(
-                                  children: [
-                                    SizedBox(width: 14.w),
-                                    ContainerWidget(
-                                      vertical: 40.h,
-                                      horizontal: 38.w,
-                                      assets: "assets/img_37.png",
-                                      assetsHorizontal: 16.75,
-                                      assetsVertical: 17.5,
-                                      assetsColor: myTheme.globalColor,
-                                      boxDecoration:
-                                      AppTextFormStyle.container(
-                                        color: myTheme.globalColor
-                                            .withValues(alpha: 0.1),
-                                      ),
+                                ContainerWidget(
+                                  vertical: 40.h,
+                                  horizontal: 38.w,
+                                  assets: "assets/img_29.png",
+                                  assetsHorizontal: 20.w,
+                                  assetsVertical: 20.h,
+                                  assetsColor: myTheme.globalColor,
+                                  boxDecoration: AppTextFormStyle.container(
+                                    color: myTheme.globalColor.withValues(
+                                      alpha: 0.09,
                                     ),
-                                    SizedBox(width: 14.w),
-                                    Text(
-                                      textAlign: .start,
-                                      profilState.stampPauseHours
-                                          .toString(),
-                                      style: AppTextStyles.style14
-                                          .copyWith(
-                                        fontWeight: .bold,
+                                  ),
+                                ),
+                                SizedBox(width: 5.w),
+                                Text(
+                                  maxLines: 2,
+                                  textAlign: .start,
+                                  "ASOSIY IDENTIFIKATORLAR",
+                                  style: AppTextStyles.style12.copyWith(
+                                    color: myTheme.text,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 10.h),
+                            Text(
+                              maxLines: 2,
+                              textAlign: .start,
+                              "Filial nomi",
+                              style: AppTextStyles.style13.copyWith(
+                                color: myTheme.text,
+                                fontWeight: .bold,
+                              ),
+                            ),
+                            SizedBox(height: 5.h),
+                            BlocBuilder<ProfilCubit, ProfilState>(
+                              builder: (context, profilState) {
+                                return TextFormField(
+                                  onSaved: (saved) {
+                                    name = saved!;
+                                  },
+                                  initialValue: widget.ediAdd
+                                      ? widget.tokenModelApiUserModel != null
+                                      ? widget
+                                      .tokenModelApiUserModel!
+                                      .name
+                                      : holat.token?.name
+                                      : null,
+                                  style: AppTextStyles.style14.copyWith(
+                                    color: myTheme.text,
+                                  ),
+                                  decoration: AppTextFormStyle.textFormFild(
+                                    errorText: profilState is ProfilError
+                                        ? profilState.tokenErorrModel.data !=
+                                        null
+                                        ? profilState
+                                        .tokenErorrModel
+                                        .data!
+                                        .name
+                                        .isNotEmpty
+                                        ? profilState
+                                        .tokenErorrModel
+                                        .data!
+                                        .name[0]
+                                        : null
+                                        : null
+                                        : null,
+                                    color: myTheme.unselctedColor,
+                                    text: "Masalan, PechatPay — Yunusobod",
+                                    prefix: Padding(
+                                      padding: EdgeInsets.only(
+                                        left: 12.w,
+                                        right: 8.w,
+                                      ),
+                                      child: Image.asset(
+                                        "assets/shop.png",
+                                        width: 16.w,
                                         color: myTheme.text,
                                       ),
                                     ),
-                                  ],
-                                ),
-                                Row(
-                                  children: [
-                                    Column(
-                                      mainAxisAlignment: .center,
-                                      children: [
-                                        GestureDetector(
-                                          child: Icon(
-                                            Icons.keyboard_arrow_up,
+                                  ),
+                                  validator: (value) =>
+                                      AppValidator.branchName(value: value),
+                                  onChanged: (value) {},
+                                );
+                              },
+                            ),
+                            SizedBox(height: 10.h),
+                            Text(
+                              maxLines: 2,
+                              textAlign: .start,
+                              "Aloqa telefon raqamia",
+                              style: AppTextStyles.style13.copyWith(
+                                color: myTheme.text,
+                                fontWeight: .bold,
+                              ),
+                            ),
+                            SizedBox(height: 5.h),
+                            BlocBuilder<ProfilCubit, ProfilState>(
+                              builder: (context, profilState) {
+                                return TextFormField(
+                                  onSaved: (saved) {
+                                    phone = saved!;
+                                  },
+                                  textAlign: .start,
+                                  keyboardType: .phone,
+                                  initialValue: widget.ediAdd
+                                      ? widget.tokenModelApiUserModel != null
+                                      ? widget
+                                      .tokenModelApiUserModel!
+                                      .phone
+                                      .substring(
+                                    4,
+                                    widget
+                                        .tokenModelApiUserModel!
+                                        .phone
+                                        .length,
+                                  )
+                                      : holat.token?.phone.substring(
+                                    4,
+                                    holat.token?.phone.length,
+                                  )
+                                      : null,
+                                  style: AppTextStyles.style14.copyWith(
+                                    color: myTheme.text,
+                                  ),
+                                  decoration: AppTextFormStyle.textFormFild(
+                                    errorText: profilState is ProfilError
+                                        ? profilState.tokenErorrModel.data !=
+                                        null
+                                        ? profilState
+                                        .tokenErorrModel
+                                        .data!
+                                        .phone
+                                        .isNotEmpty
+                                        ? profilState
+                                        .tokenErorrModel
+                                        .data!
+                                        .phone[0]
+                                        : null
+                                        : null
+                                        : null,
+                                    color: myTheme.unselctedColor,
+                                    text: "90 123 45 67",
+                                    prefix: Padding(
+                                      padding: EdgeInsets.only(
+                                        left: 12.w,
+                                        right: 8.w,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: .min,
+                                        children: [
+                                          Icon(
+                                            Icons.phone_outlined,
                                             size: 20.w,
+                                            color: myTheme.unselctedColor,
                                           ),
-                                          onTap: () {
-                                            context.read<ProfilCubit>().itmeOfDay(
-                                              profilState.shift2Start,
-                                              profilState.shift2End,
-                                              profilState.shift1Start,
-                                              profilState.shift1End,
-                                              profilState.stampPauseHours <
-                                                  24
-                                                  ? profilState
-                                                  .stampPauseHours +
-                                                  1
-                                                  : profilState
-                                                  .stampPauseHours,
-                                            );
-                                          },
-                                        ),
-
-                                        GestureDetector(
-                                          child: Icon(
-                                            Icons.keyboard_arrow_down,
-                                            size: 20.w,
+                                          SizedBox(width: 5.w),
+                                          Text(
+                                            "+998",
+                                            style: AppTextStyles.style14
+                                                .copyWith(color: myTheme.text),
                                           ),
-                                          onTap: () {
-                                            context.read<ProfilCubit>().itmeOfDay(
-                                              profilState.shift2Start,
-                                              profilState.shift2End,
-                                              profilState.shift1Start,
-                                              profilState.shift1End,
-                                              profilState.stampPauseHours >
-                                                  0
-                                                  ? profilState
-                                                  .stampPauseHours -
-                                                  1
-                                                  : profilState
-                                                  .stampPauseHours,
-                                            );
-                                          },
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
+                                  ),
+                                  validator: (value) =>
+                                      AppValidator.phone(value: value),
 
-                                    Container(
-                                      padding: .symmetric(
-                                        vertical: 10.h,
-                                        horizontal: 10.w,
+                                  onChanged: (value) {},
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: 16.h),
+                      Container(
+                        padding: .symmetric(vertical: 24.h, horizontal: 16.w),
+                        decoration: AppTextFormStyle.container(
+                          color: myTheme.textColor,
+                          shadow: true,
+                          borderColor: myTheme.unselctedColor.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          children: [
+                            Row(
+                              children: [
+                                ContainerWidget(
+                                  vertical: 40.h,
+                                  horizontal: 38.w,
+                                  assets: "assets/img_36.png",
+                                  assetsHorizontal: 20.w,
+                                  assetsVertical: 20.h,
+                                  assetsColor: myTheme.globalColor,
+                                  boxDecoration: AppTextFormStyle.container(
+                                    color: myTheme.globalColor.withValues(
+                                      alpha: 0.09,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 5.w),
+                                Flexible(
+                                  child: Text(
+                                    maxLines: 1,overflow: .ellipsis,
+                                    textAlign: .start,
+                                    "QAYTA MUHR BERISH CHEKLOVI (ANTISPAM)",
+                                    style: AppTextStyles.style12.copyWith(
+                                      color: myTheme.text,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 10.h),
+                            Text(
+                              maxLines: 2,
+                              textAlign: .start,
+                              "Qayta muhr berish cheklovi (antispam)",
+                              style: AppTextStyles.style12.copyWith(
+                                color: myTheme.text,
+                              ),
+                            ),
+                            SizedBox(height: 5.h),
+                            Container(
+                              decoration: AppTextFormStyle.container(
+                                color: myTheme.text.withValues(alpha: 0.1),
+                              ),
+                              child: BlocBuilder<ProfilCubit, ProfilState>(
+                                builder: (context, profilState) {
+                                  return Row(
+                                    mainAxisAlignment: .spaceBetween,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          SizedBox(width: 14.w),
+                                          ContainerWidget(
+                                            vertical: 40.h,
+                                            horizontal: 38.w,
+                                            assets: "assets/img_37.png",
+                                            assetsHorizontal: 16.75,
+                                            assetsVertical: 17.5,
+                                            assetsColor: myTheme.globalColor,
+                                            boxDecoration:
+                                            AppTextFormStyle.container(
+                                              color: myTheme.globalColor
+                                                  .withValues(alpha: 0.1),
+                                            ),
+                                          ),
+                                          SizedBox(width: 14.w),
+                                          Text(
+                                            textAlign: .start,
+                                            profilState.stampPauseHours
+                                                .toString(),
+                                            style: AppTextStyles.style14
+                                                .copyWith(
+                                              fontWeight: .bold,
+                                              color: myTheme.text,
+                                            ),
+                                          ),
+                                        ],
                                       ),
+                                      Row(
+                                        children: [
+                                          Column(
+                                            mainAxisAlignment: .center,
+                                            children: [
+                                              GestureDetector(
+                                                child: Icon(
+                                                  Icons.keyboard_arrow_up,
+                                                  size: 20.w,
+                                                ),
+                                                onTap: () {
+                                                  context.read<ProfilCubit>().itmeOfDay(
+                                                    profilState.shift2Start,
+                                                    profilState.shift2End,
+                                                    profilState.shift1Start,
+                                                    profilState.shift1End,
+                                                    profilState.stampPauseHours <
+                                                        24
+                                                        ? profilState
+                                                        .stampPauseHours +
+                                                        1
+                                                        : profilState
+                                                        .stampPauseHours,
+                                                  );
+                                                },
+                                              ),
+
+                                              GestureDetector(
+                                                child: Icon(
+                                                  Icons.keyboard_arrow_down,
+                                                  size: 20.w,
+                                                ),
+                                                onTap: () {
+                                                  context.read<ProfilCubit>().itmeOfDay(
+                                                    profilState.shift2Start,
+                                                    profilState.shift2End,
+                                                    profilState.shift1Start,
+                                                    profilState.shift1End,
+                                                    profilState.stampPauseHours >
+                                                        0
+                                                        ? profilState
+                                                        .stampPauseHours -
+                                                        1
+                                                        : profilState
+                                                        .stampPauseHours,
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          ),
+
+                                          Container(
+                                            padding: .symmetric(
+                                              vertical: 10.h,
+                                              horizontal: 10.w,
+                                            ),
+                                            margin: .symmetric(
+                                              vertical: 10.h,
+                                              horizontal: 10.w,
+                                            ),
+                                            decoration:
+                                            AppTextFormStyle.container(
+                                              color: myTheme.textColor,
+                                            ),
+                                            child: Text(
+                                              "soat",
+                                              style: AppTextStyles.style12
+                                                  .copyWith(
+                                                color: myTheme.globalColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                            SizedBox(height: 10.h),
+                            Container(
+                              padding: .symmetric(
+                                vertical: 14.h,
+                                horizontal: 14.h,
+                              ),
+                              decoration: AppTextFormStyle.container(
+                                color: myTheme.text.withValues(alpha: 0.09),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: .start,
+                                crossAxisAlignment: .start,
+                                children: [
+                                  Image.asset(
+                                    "assets/img_38.png",
+                                    width: 12.w,
+                                    color: myTheme.text,
+                                  ),
+                                  SizedBox(width: 5.w),
+                                  Flexible(
+                                    child: Text(
+                                      maxLines: 5,
+                                      textAlign: .start,
+                                      "Haydovchi bir filialda yoki tarmoqdagi boshqa filialda muhr olgandan so‘ng, belgilangan soatdavomida unga takroriy muhr berish bloklanadi (firibgarlikdan himoya). 0 kiritilsa cheklov o‘chiriladi.",
+                                      style: AppTextStyles.style12.copyWith(
+                                        color: myTheme.text,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      SizedBox(height: 16.h),
+
+                    ],)),
+                    SizedBox(width: 16.w,),
+                    Flexible(child:
+                    Column(children: [
+                      Container(
+                        padding: .symmetric(vertical: 16.h, horizontal: 16.w),
+                        decoration: AppTextFormStyle.container(
+                          color: myTheme.textColor,
+                          shadow: true,
+                          borderColor: myTheme.unselctedColor.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          children: [
+                            Row(
+                              children: [
+                                ContainerWidget(
+                                  vertical: 40.h,
+                                  horizontal: 38.w,
+                                  assets: "assets/img_20.png",
+                                  assetsHorizontal: 20.w,
+                                  assetsVertical: 20.h,
+                                  assetsColor: myTheme.globalColor,
+                                  boxDecoration: AppTextFormStyle.container(
+                                    color: myTheme.globalColor.withValues(
+                                      alpha: 0.09,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 5.w),
+                                Text(
+                                  maxLines: 2,
+                                  textAlign: .start,
+                                  "PECHAT (MUHR) STAVKASI",
+                                  style: AppTextStyles.style12.copyWith(
+                                    color: myTheme.text,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 10.h),
+                            Text(
+                              maxLines: 2,
+                              textAlign: .start,
+                              "1 ta muhr nominal hisob qiymati",
+                              style: AppTextStyles.style13.copyWith(
+                                color: myTheme.text,
+                                fontWeight: .bold,
+                              ),
+                            ),
+                            SizedBox(height: 5.h),
+                            BlocBuilder<ProfilCubit, ProfilState>(
+                              builder: (context, profilState) {
+                                return TextFormField(
+                                  keyboardType: TextInputType.number,
+                                  onSaved: (saved) {
+                                    stampPrice = saved!;
+                                  },
+                                  initialValue: widget.ediAdd
+                                      ? widget.tokenModelApiUserModel != null
+                                      ? widget
+                                      .tokenModelApiUserModel!
+                                      .stampPrice
+                                      .toString()
+                                      : holat.token?.stampPrice.toString()
+                                      : null,
+                                  style: AppTextStyles.style14.copyWith(
+                                    color: myTheme.text,
+                                  ),
+                                  decoration: AppTextFormStyle.textFormFild(
+                                    errorText: profilState is ProfilError
+                                        ? profilState.tokenErorrModel.data !=
+                                        null
+                                        ? profilState
+                                        .tokenErorrModel
+                                        .data!
+                                        .stampPrice
+                                        .isNotEmpty
+                                        ? profilState
+                                        .tokenErorrModel
+                                        .data!
+                                        .stampPrice[0]
+                                        : null
+                                        : null
+                                        : null,
+                                    suffix: Container(
+                                      width: 90.w,
+                                      height: 38.h,
+                                      alignment: .center,
                                       margin: .symmetric(
-                                        vertical: 10.h,
-                                        horizontal: 10.w,
+                                        horizontal: 5.w,
+                                        vertical: 5.h,
                                       ),
-                                      decoration:
-                                      AppTextFormStyle.container(
-                                        color: myTheme.textColor,
+                                      decoration: AppTextFormStyle.container(
+                                        color: myTheme.unselctedColor
+                                            .withValues(alpha: 0.1),
                                       ),
                                       child: Text(
-                                        "soat",
-                                        style: AppTextStyles.style12
-                                            .copyWith(
+                                        "UZS / MUHR",
+                                        style: AppTextStyles.style12.copyWith(
                                           color: myTheme.globalColor,
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                      SizedBox(height: 10.h),
-                      Container(
-                        padding: .symmetric(
-                          vertical: 14.h,
-                          horizontal: 14.h,
-                        ),
-                        decoration: AppTextFormStyle.container(
-                          color: myTheme.text.withValues(alpha: 0.09),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: .start,
-                          crossAxisAlignment: .start,
-                          children: [
-                            Image.asset(
-                              "assets/img_38.png",
-                              width: 12.w,
-                              color: myTheme.text,
-                            ),
-                            SizedBox(width: 5.w),
-                            Flexible(
-                              child: Text(
-                                maxLines: 5,
-                                textAlign: .start,
-                                "Haydovchi bir filialda yoki tarmoqdagi boshqa filialda muhr olgandan so‘ng, belgilangan soatdavomida unga takroriy muhr berish bloklanadi (firibgarlikdan himoya). 0 kiritilsa cheklov o‘chiriladi.",
-                                style: AppTextStyles.style12.copyWith(
-                                  color: myTheme.text,
-                                ),
-                              ),
+                                    color: myTheme.unselctedColor,
+                                    text: "Masalan, 50 000",
+                                    prefix: Padding(
+                                      padding: EdgeInsets.only(
+                                        left: 12.w,
+                                        right: 8.w,
+                                      ),
+                                      child: Image.asset(
+                                        "assets/img_15.png",
+                                        width: 16.w,
+                                        color: myTheme.text,
+                                      ),
+                                    ),
+                                  ),
+                                  validator: (value) =>
+                                      AppValidator.summa(value: value),
+                                  onChanged: (value) {},
+                                );
+                              },
                             ),
                           ],
                         ),
                       ),
+                      SizedBox(height: 16.h),
+                      Container(
+                      padding: .symmetric(vertical: 16.h, horizontal: 16.w),
+                      decoration: AppTextFormStyle.container(
+                        color: myTheme.textColor,
+                        shadow: true,
+                        borderColor: myTheme.unselctedColor.withValues(
+                          alpha: 0.5,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        children: [
+                          Row(
+                            children: [
+                              ContainerWidget(
+                                vertical: 40.h,
+                                horizontal: 38.w,
+                                assets: "assets/img_35.png",
+                                assetsHorizontal: 20.w,
+                                assetsVertical: 20.h,
+                                assetsColor: myTheme.globalColor,
+                                boxDecoration: AppTextFormStyle.container(
+                                  color: myTheme.globalColor.withValues(
+                                    alpha: 0.09,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 5.w),
+                              Text(
+                                maxLines: 2,
+                                textAlign: .start,
+                                "XAVFSIZLIK VA KIRISH PAROLI",
+                                style: AppTextStyles.style12.copyWith(
+                                  color: myTheme.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (widget.ediAdd) SizedBox(height: 10.h),
+                          if (widget.ediAdd)
+                            Text(
+                              maxLines: 2,
+                              textAlign: .start,
+                              "Joriy (eski) parol",
+                              style: AppTextStyles.style13.copyWith(
+                                color: myTheme.text,
+                              ),
+                            ),
+                          if (widget.ediAdd) SizedBox(height: 5.h),
+                          if (widget.ediAdd)
+                            BlocBuilder<ProfilCubit, ProfilState>(
+                              builder: (context, profilState) {
+                                return TextFormField(
+                                  controller: currentPasswordController,
+                                  obscureText: profilState.password1,
+                                  style: AppTextStyles.style14.copyWith(
+                                    color: myTheme.text,
+                                  ),
+                                  decoration: AppTextFormStyle.textFormFild(
+                                    errorText: profilState is ProfilError
+                                        ? profilState.tokenErorrModel.data !=
+                                        null
+                                        ? profilState
+                                        .tokenErorrModel
+                                        .data!
+                                        .currentPassword
+                                        .isNotEmpty
+                                        ? profilState
+                                        .tokenErorrModel
+                                        .data!
+                                        .currentPassword[0]
+                                        : null
+                                        : null
+                                        : null,
+                                    color: myTheme.unselctedColor,
+                                    text: "Masalan, Password",
+                                    prefix: Padding(
+                                      padding: EdgeInsets.only(
+                                        left: 12.w,
+                                        right: 8.w,
+                                      ),
+                                      child: Icon(
+                                        Icons.lock_open,
+                                        size: 18.w,
+                                        color: myTheme.text,
+                                      ),
+                                    ),
+                                    suffix: GestureDetector(
+                                      child: Icon(
+                                        !profilState.password1
+                                            ? Icons.visibility_outlined
+                                            : Icons.visibility_off_outlined,
+                                        size: 22.w,
+                                        color: myTheme.text,
+                                      ),
+                                      onTap: () =>
+                                          context.read<ProfilCubit>().onTap(
+                                            !profilState.password1,
+                                            profilState.password2,
+                                            profilState.password3,
+                                          ),
+                                    ),
+                                  ),
+                                  validator: (value) {
+                                    if (widget.ediAdd) {
+                                      if (_anyPasswordEntered) {
+                                        if (value == null || value.isEmpty) {
+                                          return "Joriy parol bo'sh bo'lishi mumkin emas";
+                                        }
+                                        return AppValidator.password(
+                                          name: "Joriy parol",
+                                          value: value,
+                                        );
+                                      }
+                                    }
+                                    return null;
+                                  },
+                                  onChanged: (value) => setState(() {}),
+                                );
+                              },
+                            ),
+                          SizedBox(height: 10.h),
+                          Text(
+                            maxLines: 2,
+                            textAlign: .start,
+                            widget.ediAdd
+                                ? "Yangi filial paroli"
+                                : "Filial kirish paroli",
+                            style: AppTextStyles.style13.copyWith(
+                              color: myTheme.text,
+                            ),
+                          ),
+                          SizedBox(height: 5.h),
+                          BlocBuilder<ProfilCubit, ProfilState>(
+                            builder: (context, profilState) {
+                              return TextFormField(
+                                obscureText: profilState.password2,
+                                controller: passwordController,
+                                style: AppTextStyles.style14.copyWith(
+                                  color: myTheme.text,
+                                ),
+                                decoration: AppTextFormStyle.textFormFild(
+                                  errorText: profilState is ProfilError
+                                      ? profilState.tokenErorrModel.data !=
+                                      null
+                                      ? profilState
+                                      .tokenErorrModel
+                                      .data!
+                                      .password
+                                      .isNotEmpty
+                                      ? profilState
+                                      .tokenErorrModel
+                                      .data!
+                                      .password[0]
+                                      : null
+                                      : null
+                                      : null,
+                                  color: myTheme.unselctedColor,
+                                  text: widget.ediAdd
+                                      ? "Yangi parolni kiriting"
+                                      : "Filial uchun parol o'ylab toping",
+                                  prefix: Padding(
+                                    padding: EdgeInsets.only(
+                                      left: 12.w,
+                                      right: 8.w,
+                                    ),
+                                    child: Icon(
+                                      widget.ediAdd
+                                          ? Icons.key
+                                          : Icons.lock_outline,
+                                      size: 18.w,
+                                      color: myTheme.text,
+                                    ),
+                                  ),
+                                  suffix: GestureDetector(
+                                    child: Icon(
+                                      !profilState.password2
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      size: 22.w,
+                                      color: myTheme.text,
+                                    ),
+                                    onTap: () =>
+                                        context.read<ProfilCubit>().onTap(
+                                          profilState.password1,
+                                          !profilState.password2,
+                                          profilState.password3,
+                                        ),
+                                  ),
+                                ),
+                                validator: (value) {
+                                  if (widget.ediAdd) {
+                                    if (_anyPasswordEntered) {
+                                      return AppValidator.password(
+                                        name: "Yangi parol",
+                                        value: value,
+                                      );
+                                    }
+                                    return null;
+                                  } else {
+                                    return AppValidator.password(
+                                      name: "Parol",
+                                      value: value,
+                                    );
+                                  }
+                                },
+                                onChanged: (value) => setState(() {}),
+                              );
+                            },
+                          ),
+                          SizedBox(height: 10.h),
+                          Text(
+                            maxLines: 2,
+                            textAlign: .start,
+                            widget.ediAdd
+                                ? "Yangi parolni tasdiqlash"
+                                : "Parolni tasdiqlash",
+                            style: AppTextStyles.style13.copyWith(
+                              color: myTheme.text,
+                            ),
+                          ),
+                          SizedBox(height: 5.h),
+                          BlocBuilder<ProfilCubit, ProfilState>(
+                            builder: (context, profilState) {
+                              return TextFormField(
+                                obscureText: profilState.password3,
+                                style: AppTextStyles.style14.copyWith(
+                                  color: myTheme.text,
+                                ),
+                                decoration: AppTextFormStyle.textFormFild(
+                                  errorText: profilState is ProfilError
+                                      ? profilState.tokenErorrModel.data !=
+                                      null
+                                      ? profilState
+                                      .tokenErorrModel
+                                      .data!
+                                      .passwordConfirmation
+                                      .isNotEmpty
+                                      ? profilState
+                                      .tokenErorrModel
+                                      .data!
+                                      .passwordConfirmation[0]
+                                      : null
+                                      : null
+                                      : null,
+                                  color: myTheme.unselctedColor,
+                                  text: widget.ediAdd
+                                      ? "Yangi parolni kiriting"
+                                      : "Parolni qayta kiriting",
+                                  prefix: Padding(
+                                    padding: EdgeInsets.only(
+                                      left: 12.w,
+                                      right: 8.w,
+                                    ),
+                                    child: Image.asset(
+                                      !widget.ediAdd
+                                          ? "assets/img_25.png"
+                                          : "assets/img_26.png",
+                                      width: 18.w,
+                                      color: myTheme.text,
+                                    ),
+                                  ),
+                                  suffix: GestureDetector(
+                                    child: Icon(
+                                      !profilState.password3
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      size: 22.w,
+                                      color: myTheme.text,
+                                    ),
+                                    onTap: () =>
+                                        context.read<ProfilCubit>().onTap(
+                                          profilState.password1,
+                                          profilState.password2,
+                                          !profilState.password3,
+                                        ),
+                                  ),
+                                ),
+                                validator: (value) {
+                                  if (widget.ediAdd) {
+                                    if (_anyPasswordEntered) {
+                                      return AppValidator.password(
+                                        name: "Yangi parolni tasdiqlash",
+                                        value: value,
+                                        newPassword: passwordController.text,
+                                      );
+                                    }
+                                    return null;
+                                  } else {
+                                    return AppValidator.password(
+                                      name: "Parol tasdiqlash",
+                                      value: value,
+                                      newPassword: passwordController.text,
+                                    );
+                                  }
+                                },
+                                onChanged: (value) => setState(() {}),
+                                controller: confirmPasswordController,
+                              );
+                            },
+                          ),
+                          SizedBox(height: 10.h),
+                          Container(
+                            padding: .symmetric(
+                              vertical: 14.h,
+                              horizontal: 14.h,
+                            ),
+                            decoration: AppTextFormStyle.container(
+                              color: myTheme.text.withValues(alpha: 0.09),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: .start,
+                              crossAxisAlignment: .start,
+                              children: [
+                                Image.asset(
+                                  "assets/img_14.png",
+                                  width: 16.w,
+                                  color: myTheme.text,
+                                ),
+                                SizedBox(width: 5.w),
+                                Flexible(
+                                  child: Text(
+                                    maxLines: 2,
+                                    textAlign: .start,
+                                    widget.ediAdd
+                                        ? "Parol o'zgartirilganda barcha tizimga qaayta kirishga kerak bo'ladi"
+                                        : "Ushbu parol filial ma'murlari tizimga kirishi uchun ishlatiladi",
+                                    style: AppTextStyles.style12.copyWith(
+                                      color: myTheme.text,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
                     ],
-                  ),
-                ),SizedBox(height: 16.h), Container(
+                    )
+                    )
+                  ],
+                ),
+                ),
+                SliverToBoxAdapter(child: SizedBox(height: 16.h)),
+                SliverToBoxAdapter(child:Container(
                   padding: .symmetric(vertical: 16.h, horizontal: 16.w),
                   decoration: AppTextFormStyle.container(
                     color: myTheme.textColor,
@@ -4772,7 +4447,7 @@ class _IsTabletBranchAddEdiState extends State<IsTabletBranchAddEdi> {
                           ContainerWidget(
                             vertical: 40.h,
                             horizontal: 38.w,
-                            assets: "assets/img_35.png",
+                            assets: "assets/img_32.png",
                             assetsHorizontal: 20.w,
                             assetsVertical: 20.h,
                             assetsColor: myTheme.globalColor,
@@ -4786,314 +4461,399 @@ class _IsTabletBranchAddEdiState extends State<IsTabletBranchAddEdi> {
                           Text(
                             maxLines: 2,
                             textAlign: .start,
-                            "XAVFSIZLIK VA KIRISH PAROLI",
+                            "SMENALAR ALMASHISH VAQTLARI",
                             style: AppTextStyles.style12.copyWith(
                               color: myTheme.text,
                             ),
                           ),
                         ],
                       ),
-                      if (widget.ediAdd) SizedBox(height: 10.h),
-                      if (widget.ediAdd)
-                        Text(
-                          maxLines: 2,
-                          textAlign: .start,
-                          "Joriy (eski) parol",
-                          style: AppTextStyles.style13.copyWith(
-                            color: myTheme.text,
-                          ),
-                        ),
-                      if (widget.ediAdd) SizedBox(height: 5.h),
-                      if (widget.ediAdd)
-                        BlocBuilder<ProfilCubit, ProfilState>(
-                          builder: (context, profilState) {
-                            return TextFormField(
-                              controller: currentPasswordController,
-                              obscureText: profilState.password1,
-                              style: AppTextStyles.style14.copyWith(
-                                color: myTheme.text,
-                              ),
-                              decoration: AppTextFormStyle.textFormFild(
-                                errorText: profilState is ProfilError
-                                    ? profilState.tokenErorrModel.data !=
-                                    null
-                                    ? profilState
-                                    .tokenErorrModel
-                                    .data!
-                                    .currentPassword
-                                    .isNotEmpty
-                                    ? profilState
-                                    .tokenErorrModel
-                                    .data!
-                                    .currentPassword[0]
-                                    : null
-                                    : null
-                                    : null,
-                                color: myTheme.unselctedColor,
-                                text: "Masalan, Password",
-                                prefix: Padding(
-                                  padding: EdgeInsets.only(
-                                    left: 12.w,
-                                    right: 8.w,
-                                  ),
-                                  child: Icon(
-                                    Icons.lock_open,
-                                    size: 18.w,
-                                    color: myTheme.text,
-                                  ),
-                                ),
-                                suffix: GestureDetector(
-                                  child: Icon(
-                                    !profilState.password1
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    size: 22.w,
-                                    color: myTheme.text,
-                                  ),
-                                  onTap: () =>
-                                      context.read<ProfilCubit>().onTap(
-                                        !profilState.password1,
-                                        profilState.password2,
-                                        profilState.password3,
-                                      ),
-                                ),
-                              ),
-                              validator: (value) {
-                                if (widget.ediAdd) {
-                                  if (_anyPasswordEntered) {
-                                    if (value == null || value.isEmpty) {
-                                      return "Joriy parol bo'sh bo'lishi mumkin emas";
-                                    }
-                                    return AppValidator.password(
-                                      name: "Joriy parol",
-                                      value: value,
-                                    );
-                                  }
-                                }
-                                return null;
-                              },
-                              onChanged: (value) => setState(() {}),
-                            );
-                          },
-                        ),
-                      SizedBox(height: 10.h),
-                      Text(
-                        maxLines: 2,
-                        textAlign: .start,
-                        widget.ediAdd
-                            ? "Yangi filial paroli"
-                            : "Filial kirish paroli",
-                        style: AppTextStyles.style13.copyWith(
-                          color: myTheme.text,
-                        ),
-                      ),
-                      SizedBox(height: 5.h),
-                      BlocBuilder<ProfilCubit, ProfilState>(
-                        builder: (context, profilState) {
-                          return TextFormField(
-                            obscureText: profilState.password2,
-                            controller: passwordController,
-                            style: AppTextStyles.style14.copyWith(
-                              color: myTheme.text,
-                            ),
-                            decoration: AppTextFormStyle.textFormFild(
-                              errorText: profilState is ProfilError
-                                  ? profilState.tokenErorrModel.data !=
-                                  null
-                                  ? profilState
-                                  .tokenErorrModel
-                                  .data!
-                                  .password
-                                  .isNotEmpty
-                                  ? profilState
-                                  .tokenErorrModel
-                                  .data!
-                                  .password[0]
-                                  : null
-                                  : null
-                                  : null,
-                              color: myTheme.unselctedColor,
-                              text: widget.ediAdd
-                                  ? "Yangi parolni kiriting"
-                                  : "Filial uchun parol o'ylab toping",
-                              prefix: Padding(
-                                padding: EdgeInsets.only(
-                                  left: 12.w,
-                                  right: 8.w,
-                                ),
-                                child: Icon(
-                                  widget.ediAdd
-                                      ? Icons.key
-                                      : Icons.lock_outline,
-                                  size: 18.w,
-                                  color: myTheme.text,
-                                ),
-                              ),
-                              suffix: GestureDetector(
-                                child: Icon(
-                                  !profilState.password2
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 22.w,
-                                  color: myTheme.text,
-                                ),
-                                onTap: () =>
-                                    context.read<ProfilCubit>().onTap(
-                                      profilState.password1,
-                                      !profilState.password2,
-                                      profilState.password3,
-                                    ),
-                              ),
-                            ),
-                            validator: (value) {
-                              if (widget.ediAdd) {
-                                if (_anyPasswordEntered) {
-                                  return AppValidator.password(
-                                    name: "Yangi parol",
-                                    value: value,
-                                  );
-                                }
-                                return null;
-                              } else {
-                                return AppValidator.password(
-                                  name: "Parol",
-                                  value: value,
-                                );
-                              }
-                            },
-                            onChanged: (value) => setState(() {}),
-                          );
-                        },
-                      ),
-                      SizedBox(height: 10.h),
-                      Text(
-                        maxLines: 2,
-                        textAlign: .start,
-                        widget.ediAdd
-                            ? "Yangi parolni tasdiqlash"
-                            : "Parolni tasdiqlash",
-                        style: AppTextStyles.style13.copyWith(
-                          color: myTheme.text,
-                        ),
-                      ),
-                      SizedBox(height: 5.h),
-                      BlocBuilder<ProfilCubit, ProfilState>(
-                        builder: (context, profilState) {
-                          return TextFormField(
-                            obscureText: profilState.password3,
-                            style: AppTextStyles.style14.copyWith(
-                              color: myTheme.text,
-                            ),
-                            decoration: AppTextFormStyle.textFormFild(
-                              errorText: profilState is ProfilError
-                                  ? profilState.tokenErorrModel.data !=
-                                  null
-                                  ? profilState
-                                  .tokenErorrModel
-                                  .data!
-                                  .passwordConfirmation
-                                  .isNotEmpty
-                                  ? profilState
-                                  .tokenErorrModel
-                                  .data!
-                                  .passwordConfirmation[0]
-                                  : null
-                                  : null
-                                  : null,
-                              color: myTheme.unselctedColor,
-                              text: widget.ediAdd
-                                  ? "Yangi parolni kiriting"
-                                  : "Parolni qayta kiriting",
-                              prefix: Padding(
-                                padding: EdgeInsets.only(
-                                  left: 12.w,
-                                  right: 8.w,
-                                ),
-                                child: Image.asset(
-                                  !widget.ediAdd
-                                      ? "assets/img_25.png"
-                                      : "assets/img_26.png",
-                                  width: 18.w,
-                                  color: myTheme.text,
-                                ),
-                              ),
-                              suffix: GestureDetector(
-                                child: Icon(
-                                  !profilState.password3
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 22.w,
-                                  color: myTheme.text,
-                                ),
-                                onTap: () =>
-                                    context.read<ProfilCubit>().onTap(
-                                      profilState.password1,
-                                      profilState.password2,
-                                      !profilState.password3,
-                                    ),
-                              ),
-                            ),
-                            validator: (value) {
-                              if (widget.ediAdd) {
-                                if (_anyPasswordEntered) {
-                                  return AppValidator.password(
-                                    name: "Yangi parolni tasdiqlash",
-                                    value: value,
-                                    newPassword: passwordController.text,
-                                  );
-                                }
-                                return null;
-                              } else {
-                                return AppValidator.password(
-                                  name: "Parol tasdiqlash",
-                                  value: value,
-                                  newPassword: passwordController.text,
-                                );
-                              }
-                            },
-                            onChanged: (value) => setState(() {}),
-                            controller: confirmPasswordController,
-                          );
-                        },
-                      ),
                       SizedBox(height: 10.h),
                       Container(
-                        padding: .symmetric(
-                          vertical: 14.h,
-                          horizontal: 14.h,
-                        ),
                         decoration: AppTextFormStyle.container(
                           color: myTheme.text.withValues(alpha: 0.09),
                         ),
-                        child: Row(
-                          mainAxisAlignment: .start,
-                          crossAxisAlignment: .start,
-                          children: [
-                            Image.asset(
-                              "assets/img_14.png",
-                              width: 16.w,
-                              color: myTheme.text,
-                            ),
-                            SizedBox(width: 5.w),
-                            Flexible(
-                              child: Text(
-                                maxLines: 2,
-                                textAlign: .start,
-                                widget.ediAdd
-                                    ? "Parol o'zgartirilganda barcha tizimga qaayta kirishga kerak bo'ladi"
-                                    : "Ushbu parol filial ma'murlari tizimga kirishi uchun ishlatiladi",
-                                style: AppTextStyles.style12.copyWith(
-                                  color: myTheme.text,
-                                ),
-                              ),
-                            ),
-                          ],
+                        child: BlocBuilder<ProfilCubit, ProfilState>(
+                          builder: (context, profilState) {
+                            return FormField<String>(
+                              initialValue: profilState.shift1Start,
+                              validator: (value) {
+                                if (profilState.shift1Start == null ||
+                                    profilState.shift1Start!.isEmpty ||
+                                    profilState.shift1End == null ||
+                                    profilState.shift1End!.isEmpty ||
+                                    profilState.shift1Start == "00:00" ||
+                                    profilState.shift1Start ==
+                                        "00:00:00") {
+                                  return "Iltimos, kunduzgi smena vaqtini tanlang!";
+                                }
+                                return null;
+                              },
+                              builder: (FormFieldState<String> formState) {
+                                return Column(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    ListTileWidget(
+                                      icoBool: false,
+                                      peding: true,
+                                      color: myTheme.unselctedColor,
+                                      trailing: GestureDetector(
+                                        child: Container(
+                                          width: 120.w,
+                                          decoration:
+                                          AppTextFormStyle.container(
+                                            color: myTheme.textColor,
+                                          ),
+                                          padding: .symmetric(
+                                            vertical: 8.h,
+                                            horizontal: 6.w,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                (() {
+                                                  final start =
+                                                  profilState
+                                                      .shift1Start
+                                                      ?.isNotEmpty ==
+                                                      true &&
+                                                      profilState
+                                                          .shift1Start !=
+                                                          "00:00:00"
+                                                      ? profilState
+                                                      .shift1Start
+                                                      : widget
+                                                      .tokenModelApiUserModel
+                                                      ?.shift1Start;
+                                                  final end =
+                                                  profilState
+                                                      .shift1End
+                                                      ?.isNotEmpty ==
+                                                      true &&
+                                                      profilState
+                                                          .shift1End !=
+                                                          "00:00:00"
+                                                      ? profilState
+                                                      .shift1End
+                                                      : widget
+                                                      .tokenModelApiUserModel
+                                                      ?.shift1End;
+
+                                                  if (start != null &&
+                                                      end != null &&
+                                                      start.isNotEmpty &&
+                                                      end.isNotEmpty &&
+                                                      start !=
+                                                          "00:00:00") {
+                                                    return "${start.length >= 5 ? start.substring(0, 5) : start} - ${end.length >= 5 ? end.substring(0, 5) : end}";
+                                                  }
+                                                  return "00:00 - 00:00";
+                                                })(),
+                                                style: AppTextStyles
+                                                    .style14
+                                                    .copyWith(
+                                                  color: myTheme.text,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        onTap: () async {
+                                          final profilState = context.read<ProfilCubit>().state;
+                                          await selectShiftTimes(
+                                            context: context,
+                                            myTheme: myTheme,
+                                            profilState: profilState,
+                                            isShift1: true,
+                                            isEdit: widget.ediAdd,
+                                          );
+                                        },
+                                      ),
+                                      selected: Text(
+                                        textAlign: .start,
+                                        "Kunduzgi smena",
+                                        style: AppTextStyles.style14
+                                            .copyWith(
+                                          fontWeight: .bold,
+                                          color: myTheme.text,
+                                        ),
+                                      ),
+                                      unselected: Text(
+                                        textAlign: .start,
+                                        "1-navbatchi guruhi",
+                                        style: AppTextStyles.style12
+                                            .copyWith(
+                                          fontWeight: .w500,
+                                          color: myTheme.text
+                                              .withValues(alpha: 0.8),
+                                        ),
+                                      ),
+                                      leading: ContainerWidget(
+                                        vertical: 46.h,
+                                        horizontal: 44.w,
+                                        assets: "assets/img_33.png",
+                                        assetsHorizontal: 16.75,
+                                        assetsVertical: 17.5,
+                                        assetsColor: myTheme.shiftColor,
+                                        boxDecoration:
+                                        AppTextFormStyle.container(
+                                          color: myTheme.shiftColor
+                                              .withValues(alpha: 0.1),
+                                        ),
+                                      ),
+                                    ),
+                                    (() {
+                                      final apiError =
+                                      profilState is ProfilError &&
+                                          profilState
+                                              .tokenErorrModel
+                                              .data !=
+                                              null
+                                          ? (profilState
+                                          .tokenErorrModel
+                                          .data!
+                                          .shift1Start
+                                          .isNotEmpty
+                                          ? profilState
+                                          .tokenErorrModel
+                                          .data!
+                                          .shift1Start[0]
+                                          : profilState
+                                          .tokenErorrModel
+                                          .data!
+                                          .shift1End
+                                          .isNotEmpty
+                                          ? profilState
+                                          .tokenErorrModel
+                                          .data!
+                                          .shift1End[0]
+                                          : null)
+                                          : null;
+                                      final displayError =
+                                          formState.errorText ?? apiError;
+
+                                      if (formState.hasError ||
+                                          apiError != null) {
+                                        return Padding(
+                                          padding: EdgeInsets.only(
+                                            top: 6.h,
+                                            left: 16.w,
+                                          ),
+                                          child: Text(
+                                            displayError ?? "",
+                                            style: TextStyle(
+                                              color: Colors.red,
+                                              fontSize: 12.sp,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return const SizedBox.shrink();
+                                    })(),
+                                  ],
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                      SizedBox(height: 10.h),
+                      Container(
+                        decoration: AppTextFormStyle.container(
+                          color: myTheme.text.withValues(alpha: 0.09),
+                        ),
+                        child: BlocBuilder<ProfilCubit, ProfilState>(
+                          builder: (context, profilState) {
+                            return FormField<String>(
+                              initialValue: profilState.shift2Start,
+                              validator: (value) {
+                                if (profilState.shift2Start == null ||
+                                    profilState.shift2Start!.isEmpty ||
+                                    profilState.shift2End == null ||
+                                    profilState.shift2End!.isEmpty ||
+                                    profilState.shift2Start == "00:00" ||
+                                    profilState.shift2Start ==
+                                        "00:00:00") {
+                                  return "Iltimos, kechki smena vaqtini tanlang!";
+                                }
+                                return null;
+                              },
+                              builder: (FormFieldState<String> formState) {
+                                return Column(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    ListTileWidget(
+                                      icoBool: false,
+                                      peding: true,
+                                      color: myTheme.unselctedColor,
+                                      trailing: GestureDetector(
+                                        child: Container(
+                                          width: 120.w,
+                                          decoration:
+                                          AppTextFormStyle.container(
+                                            color: myTheme.textColor,
+                                          ),
+                                          padding: .symmetric(
+                                            vertical: 8.h,
+                                            horizontal: 6.w,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                (() {
+                                                  final start =
+                                                  profilState
+                                                      .shift2Start
+                                                      ?.isNotEmpty ==
+                                                      true &&
+                                                      profilState
+                                                          .shift2Start !=
+                                                          "00:00:00"
+                                                      ? profilState
+                                                      .shift2Start
+                                                      : widget
+                                                      .tokenModelApiUserModel
+                                                      ?.shift2Start;
+                                                  final end =
+                                                  profilState
+                                                      .shift2End
+                                                      ?.isNotEmpty ==
+                                                      true &&
+                                                      profilState
+                                                          .shift2End !=
+                                                          "00:00:00"
+                                                      ? profilState
+                                                      .shift2End
+                                                      : widget
+                                                      .tokenModelApiUserModel
+                                                      ?.shift2End;
+
+                                                  if (start != null &&
+                                                      end != null &&
+                                                      start.isNotEmpty &&
+                                                      end.isNotEmpty &&
+                                                      start !=
+                                                          "00:00:00") {
+                                                    return "${start.length >= 5 ? start.substring(0, 5) : start} - ${end.length >= 5 ? end.substring(0, 5) : end}";
+                                                  }
+                                                  return "00:00 - 00:00";
+                                                })(),
+                                                style: AppTextStyles
+                                                    .style14
+                                                    .copyWith(
+                                                  color: myTheme.text,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        onTap: () async {
+                                          final profilState = context.read<ProfilCubit>().state;
+                                          await selectShiftTimes(
+                                            context: context,
+                                            myTheme: myTheme,
+                                            profilState: profilState,
+                                            isShift1: false,
+                                            isEdit: widget.ediAdd,
+                                          );
+                                        },
+                                      ),
+                                      selected: Text(
+                                        textAlign: .start,
+                                        "Tungi smena",
+                                        style: AppTextStyles.style14
+                                            .copyWith(
+                                          fontWeight: .bold,
+                                          color: myTheme.text,
+                                        ),
+                                      ),
+                                      unselected: Text(
+                                        textAlign: .start,
+                                        "2-navbatchi guruhi",
+                                        style: AppTextStyles.style12
+                                            .copyWith(
+                                          fontWeight: .w500,
+                                          color: myTheme.text
+                                              .withValues(alpha: 0.8),
+                                        ),
+                                      ),
+                                      leading: ContainerWidget(
+                                        vertical: 46.h,
+                                        horizontal: 44.w,
+                                        assets: "assets/img_34.png",
+                                        assetsHorizontal: 16.75,
+                                        assetsVertical: 17.5,
+                                        assetsColor: myTheme.globalColor,
+                                        boxDecoration:
+                                        AppTextFormStyle.container(
+                                          color: myTheme.globalColor
+                                              .withValues(alpha: 0.1),
+                                        ),
+                                      ),
+                                    ),
+                                    (() {
+                                      final apiError2 =
+                                      profilState is ProfilError &&
+                                          profilState
+                                              .tokenErorrModel
+                                              .data !=
+                                              null
+                                          ? (profilState
+                                          .tokenErorrModel
+                                          .data!
+                                          .shift2Start
+                                          .isNotEmpty
+                                          ? profilState
+                                          .tokenErorrModel
+                                          .data!
+                                          .shift2Start[0]
+                                          : profilState
+                                          .tokenErorrModel
+                                          .data!
+                                          .shift2End
+                                          .isNotEmpty
+                                          ? profilState
+                                          .tokenErorrModel
+                                          .data!
+                                          .shift2End[0]
+                                          : null)
+                                          : null;
+                                      final displayError2 =
+                                          formState.errorText ??
+                                              apiError2;
+
+                                      if (formState.hasError ||
+                                          apiError2 != null) {
+                                        return Padding(
+                                          padding: EdgeInsets.only(
+                                            top: 6.h,
+                                            left: 16.w,
+                                          ),
+                                          child: Text(
+                                            displayError2 ?? "",
+                                            style: TextStyle(
+                                              color: Colors.red,
+                                              fontSize: 12.sp,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return const SizedBox.shrink();
+                                    })(),
+                                  ],
+                                );
+                              },
+                            );
+                          },
                         ),
                       ),
                     ],
                   ),
-                )],))],),),
-
+                )),
                 SliverToBoxAdapter(child: SizedBox(height: 16.h)),
                 SliverToBoxAdapter(
                   child: SizedBox(

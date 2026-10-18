@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:pechat_pay/data/contact/contact.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -724,5 +725,38 @@ class AuthRepository {
     } catch (e) {
       return TokenErorrModel(message: e.toString(), data: null);
     }
+  }
+  Future<dynamic>contact()async{
+    try{
+   final response=await _apiService.contact();
+   return httpResponse(response, (data) {
+     final model = ContactModel.fromJson(data);
+     return ContactModel(message:model.message , data: model.data);
+   });
+    }catch(e){
+      return TokenErorrModel(message: e.toString(), data: null);
+    }
+  }
+  Future<void> openLink(String url) async {
+    final uri = Uri.parse(url);
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok) debugPrint('Ochib bo‘lmadi: $url');
+  }
+  Future<void> sendEmail({
+    required String to,
+    String? subject,
+    String? body,
+  }) async {
+    final params = <String>[
+      if (subject != null) 'subject=${Uri.encodeComponent(subject)}',
+      if (body != null) 'body=${Uri.encodeComponent(body)}',
+    ];
+
+    final uri = Uri.parse(
+      'mailto:$to${params.isEmpty ? '' : '?${params.join('&')}'}',
+    );
+
+    final ok = await launchUrl(uri);
+    if (!ok) debugPrint('Email ilovasi topilmadi');
   }
 }

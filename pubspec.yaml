@@ -22,7 +22,7 @@ dependencies:
   get_it: ^9.3.0
   time_range_picker: ^2.3.1
   better_analog_time_picker: ^0.0.2
-  url_launcher: ^6.3.2
+  url_launcher: ^6.3.3
   pull_to_refresh: ^2.0.0
   table_calendar: ^3.3.0
   logger: ^2.8.0

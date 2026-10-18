@@ -7,6 +7,7 @@ import '../../../../data/style/text_form_style.dart';
 import '../../../../data/style/text_style.dart';
 import '../../../../data/theme/theme_class.dart';
 import '../../../../logon/home/homle_cubit.dart';
+import '../dialog/rejection_stamp_dialog.dart';
 import '../dialog/stamp_dialog.dart';
 
 class Cash extends StatefulWidget {
@@ -165,6 +166,7 @@ class _CashState extends State<Cash> {
                     setState(() {
                       _isRequesting = false;
                     });
+                    if(!homeState.pechatCreateResponse!.data!.isBlocked){
                     showDialog(
                       context: context,
                       builder: (_) => StampDialog(
@@ -181,7 +183,22 @@ class _CashState extends State<Cash> {
                         // 3. Cubit state-dagi response-ni tozalash
                         context.read<HomleCubit>().resetPechatResponse();
                       }
-                    });
+                    });}else {
+                      showDialog(
+                        context: context,
+                        builder: (_) => RejectionStampDialog(),
+                        barrierDismissible: false,
+                      ).then((_) {
+                        if (context.mounted) {
+                          // 1. Profil balansini yangilash
+                          context.read<TasksCubit>().show(widget.id, 1);
+                          // 2. Bosh sahifa ma'lumotlarini yangilash
+                          context.read<HomleCubit>().historyHomePage(1);
+                          // 3. Cubit state-dagi response-ni tozalash
+                          context.read<HomleCubit>().resetPechatResponse();
+                        }
+                      });
+                    }
                   } else if (_isRequesting && homeState is HomeError) {
                     setState(() {
                       _isRequesting = false;

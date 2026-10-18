@@ -19,13 +19,25 @@ class PayConterinWidget extends StatelessWidget {
 
     return BlocBuilder<DashboardCubit, DashboardState>(
       builder: (context, state) {
+        if (state.statsResponse == null) {
+          return Expanded(
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: 14.h, horizontal: 14.w),
+              decoration: AppTextFormStyle.container(
+                color: myTheme.unselctedColor,
+                shadow: true,
+              ),
+            ),
+          );
+        }
+
         final data = state.statsResponse!.data;
         final summary = data.summary;
-        final previous = data.previous!;
+        final previous = data.previous;
 
         final currentDrivers = summary.paymentUniqueDriversCount;
-        final previousDrivers = previous.paymentUniqueDriversCount;
-        final difference = currentDrivers - previousDrivers;
+        final int? previousDrivers = previous?.paymentUniqueDriversCount;
+        final difference =previousDrivers!=null? currentDrivers - previousDrivers:currentDrivers;
 
         return Container(
           padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 12.w),
@@ -186,7 +198,7 @@ class PayConterinWidget extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    "$previousDrivers ta",
+                    previous==null?"":   "$previousDrivers ta",
                     style: AppTextStyles.style12.copyWith(
                       color: myTheme.text,
                       fontWeight: FontWeight.w400,
@@ -200,7 +212,7 @@ class PayConterinWidget extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: Text(
-                  "${AuthRepository.formatSum(previous.paymentSumma.toString())} so'm "
+             previous==null?"": "${AuthRepository.formatSum(previous.paymentSumma.toString())} so'm "
                   "(${previous.paymentCount} to'lov)",
                   textAlign: TextAlign.right,
                   style: AppTextStyles.style10.copyWith(color: myTheme.text),

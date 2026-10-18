@@ -62,7 +62,9 @@ class _BranchComponetsState extends State<BranchComponets> {
                 ),
               ListTileWidget(
                 selected: Text(
-                  widget.tokenModelApiUserModel==null
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  widget.tokenModelApiUserModel == null
                       ? state.token!.name
                       : widget.tokenModelApiUserModel!.name,
                   style: AppTextStyles.style16.copyWith(
@@ -72,7 +74,7 @@ class _BranchComponetsState extends State<BranchComponets> {
                 ),
                 unselected: Text(
                   AuthRepository.formatUzbekPhone(
-                    widget.tokenModelApiUserModel==null
+                    widget.tokenModelApiUserModel == null
                         ? state.token!.phone
                         : widget.tokenModelApiUserModel!.phone,
                   ),
@@ -147,7 +149,7 @@ class _BranchComponetsState extends State<BranchComponets> {
                             children: [
                               Text(
                                 AuthRepository.formatSum(
-                                  widget.tokenModelApiUserModel==null
+                                  widget.tokenModelApiUserModel == null
                                       ? state.token!.stampPrice.toString()
                                       : widget
                                             .tokenModelApiUserModel!
@@ -219,7 +221,7 @@ class _BranchComponetsState extends State<BranchComponets> {
                             ),
                             Text(
                               textAlign: .start,
-                              widget.tokenModelApiUserModel==null
+                              widget.tokenModelApiUserModel == null
                                   ? "${state.token!.shift1Start.substring(0, state.token!.shift1Start.length - 3)} — ${state.token!.shift1End.substring(0, state.token!.shift1End.length - 3)}"
                                   : "${widget.tokenModelApiUserModel!.shift1Start.substring(0, widget.tokenModelApiUserModel!.shift1Start.length - 3)} — ${widget.tokenModelApiUserModel!.shift1End.substring(0, widget.tokenModelApiUserModel!.shift1End.length - 3)}",
                               style: AppTextStyles.style14.copyWith(
@@ -264,7 +266,7 @@ class _BranchComponetsState extends State<BranchComponets> {
                             ),
                             Text(
                               textAlign: .start,
-                              widget.tokenModelApiUserModel==null
+                              widget.tokenModelApiUserModel == null
                                   ? "${state.token!.shift2Start.substring(0, state.token!.shift2Start.length - 3)} — ${state.token!.shift2End.substring(0, state.token!.shift2End.length - 3)}"
                                   : "${widget.tokenModelApiUserModel!.shift2Start.substring(0, widget.tokenModelApiUserModel!.shift2Start.length - 3)} — ${widget.tokenModelApiUserModel!.shift2End.substring(0, widget.tokenModelApiUserModel!.shift2End.length - 3)}",
 
@@ -285,68 +287,44 @@ class _BranchComponetsState extends State<BranchComponets> {
               Padding(
                 padding: .only(left: 16.w, right: 16.w),
                 child: widget.myBranch
-                    ? widget.isacctiv||state.token!.role=="owner"
-                          ? Row(
-                              children: [
-                                Expanded(
-                                  child: SizedBox(
-                                    height: 48.h,
-                                    child: ElevatedButton(
-                                      style: AppTextFormStyle.buttonStyleBorder(
-                                        button: true,
-                                        background: myTheme.container,
-                                        foreground: myTheme.globalColor,
-                                      ),
-                                      onPressed: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                BranchAddEdi(ediAdd: true,tokenModelApiUserModel: widget.tokenModelApiUserModel),
-                                          ),
-                                        );
-                                      },
-                                      child: Row(
-                                        mainAxisSize: .min,
-                                        children: [
-                                          Icon(Icons.edit_outlined, size: 18.w),
-                                          Text(
-                                            " tahrirlash",
-                                            style: AppTextStyles.style14,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : SizedBox(
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
                               height: 48.h,
-                              width: MediaQuery.of(context).size.width,
                               child: ElevatedButton(
                                 style: AppTextFormStyle.buttonStyleBorder(
-                                  background: myTheme.unselctedCardColor,
-                                  foreground: myTheme.text,
                                   button: true,
+                                  background: myTheme.container,
+                                  foreground: myTheme.globalColor,
                                 ),
-                                onPressed: () {},
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => BranchAddEdi(
+                                        ediAdd: true,
+                                        tokenModelApiUserModel:
+                                            widget.tokenModelApiUserModel,
+                                      ),
+                                    ),
+                                  );
+                                },
                                 child: Row(
                                   mainAxisSize: .min,
                                   children: [
-                                    Image.asset(
-                                      "assets/img.png",
-                                      width: 14.w,
-                                      color: myTheme.text,
-                                    ),
+                                    Icon(Icons.edit_outlined, size: 18.w),
                                     Text(
-                                      " Statistika",
+                                      " tahrirlash",
                                       style: AppTextStyles.style14,
                                     ),
                                   ],
                                 ),
                               ),
-                            )
+                            ),
+                          ),
+                        ],
+                      )
                     : SizedBox(
                         height: 48.h,
                         width: MediaQuery.of(context).size.width,
@@ -359,7 +337,11 @@ class _BranchComponetsState extends State<BranchComponets> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => BranchAddEdi(ediAdd: true,tokenModelApiUserModel: widget.tokenModelApiUserModel,),
+                                builder: (_) => BranchAddEdi(
+                                  ediAdd: true,
+                                  tokenModelApiUserModel:
+                                      widget.tokenModelApiUserModel,
+                                ),
                               ),
                             );
                           },

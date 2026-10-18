@@ -6,7 +6,6 @@ import 'package:pechat_pay/data/style/text_style.dart';
 import 'package:pechat_pay/data/theme/theme_class.dart';
 import 'package:pechat_pay/logon/dashboard/dashboard_cubit.dart';
 import 'package:pechat_pay/logon/dashboard/dashboard_state.dart';
-
 import '../list_tile.dart';
 
 class AllTimeUnpaidPechats extends StatelessWidget {
@@ -17,6 +16,11 @@ class AllTimeUnpaidPechats extends StatelessWidget {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
     return BlocBuilder<DashboardCubit, DashboardState>(
       builder: (context, state) {
+        // --- SHU YERGA NULL TEKSHIRUVI QO'SHILADI ---
+        if (state.statsResponse == null) {
+          return const SizedBox.shrink(); // Ma'lumot kelguncha bo'sh joy qoldiradi
+        }
+
         final unpaid = state.statsResponse?.data.allTimeUnpaidPechats;
         final count = unpaid?.count ?? 0;
         final summa = unpaid?.summa ?? 0;
@@ -66,8 +70,6 @@ class AllTimeUnpaidPechats extends StatelessWidget {
               ],
             ),
           ),
-        );
-      },
-    );
+        );});
   }
 }

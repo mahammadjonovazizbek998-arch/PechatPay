@@ -13,6 +13,7 @@ sealed class ProfilState {
   final List<TokenModelApiUserModel> filiallPagel;
   final DriverNoactiveResponse? driverNoactiveModel;
   final String day;
+  final ContactModel? contact;
 
   const ProfilState({
     required this.password1,
@@ -26,7 +27,7 @@ sealed class ProfilState {
     required this.filiallPagel,
     required this.driverNoactiveModel,
     required this.day,
-    re
+    required this.contact
   });
 }
 
@@ -42,8 +43,8 @@ final class ProfilInitial extends ProfilState {
     required super.stampPauseHours,
     required super.filiallPagel,
     required super.driverNoactiveModel,
-    required super.day
-
+    required super.day,
+required super.contact
   });
 }
 
@@ -59,7 +60,8 @@ final class ProfilLoding extends ProfilState {
     required super.stampPauseHours,
     required super.filiallPagel,
     required super.driverNoactiveModel,
-    required super.day
+    required super.day,
+    required super.contact
   });
 }
 
@@ -75,7 +77,8 @@ final class ProfilFinish extends ProfilState {
     required super.stampPauseHours,
     required super.filiallPagel,
     required super.driverNoactiveModel,
-    required super.day
+    required super.day,
+    required super.contact
   });
 }
 
@@ -94,6 +97,7 @@ final class ProfilError extends ProfilState {
     required super.filiallPagel,
     required this.tokenErorrModel,
     required super.driverNoactiveModel,
-    required super.day
+    required super.day,
+    required super.contact
   });
 }

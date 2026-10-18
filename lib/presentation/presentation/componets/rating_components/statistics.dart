@@ -1,18 +1,16 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:pechat_pay/data/repository/auth.dart';
 import 'package:pechat_pay/data/style/text_style.dart';
 import 'package:pechat_pay/logon/dashboard/dashboard_cubit.dart';
+import 'package:pechat_pay/logon/dashboard/dashboard_state.dart';
 import 'package:pechat_pay/presentation/presentation/componets/list_tile.dart';
-
 import 'package:pechat_pay/presentation/presentation/componets/rating_components/pedhat_bar_chart.dart';
 
-import '../../../../data/dashboar_model/all_dashboar_model.dart';
 import '../../../../data/style/text_form_style.dart';
 import '../../../../data/theme/theme_class.dart';
-import '../../../../logon/dashboard/dashboard_state.dart';
-
+import 'all_statistiics.dart';
 
 class Statistics extends StatefulWidget {
   const Statistics({super.key});
@@ -22,82 +20,158 @@ class Statistics extends StatefulWidget {
 }
 
 class _StatisticsState extends State<Statistics> {
-  Future<List<PaymentTrendItem>> payment() async {
-    final state = context.read<DashboardCubit>().state;
-
-    final List<PaymentTrendItem> list = state.statsResponse!.data.paymentTrend
-        .where((e) => e.summa != 0)
-        .toList();
-
-    return list;
+  // Tanlangan davr nomi
+  String name(DashboardState state) {
+    if (state.chip[4].selected) {
+      return '24 soatlik dinamika';
+    } else if (state.chip[3].selected) {
+      return '7 kunlik dinamika';
+    } else if (state.chip[2].selected) {
+      return '1 oylik dinamika';
+    } else if (state.chip[1].selected) {
+      return '1 yillik dinamika';
+    } else {
+      return 'Barcha vaqt bo‘yicha umumiy dinamika';
+    }
   }
 
-  Future<List<PechatTrendItem>> pechat() async {
-    final state = context.read<DashboardCubit>().state;
-    final List<PechatTrendItem> list = state.statsResponse!.data.pechatTrend
-        .where((e) => e.summa != 0)
-        .toList();
-    return list;
+  // Sana va smena vaqti
+  String endStart(DashboardState state) {
+    final response = state.statsResponse;
+
+    if (response == null) {
+      return '--';
+    }
+
+    final data = response.data;
+
+    if (state.chip[4].selected) {
+      final filial = state.filiallPagel[state.index];
+
+      String formatTime(String? value) {
+        if (value == null || value.length < 5) {
+          return '--:--';
+        }
+        return value.substring(0, 5);
+      }
+
+      return '${formatTime(filial.shift1Start)}'
+          '-${formatTime(filial.shift2End)}';
+    }
+
+    final start = data.date?.previousStart;
+    final end = data.date?.previousEnd;
+
+    if (start == null || end == null) {
+      return '--';
+    }
+
+    String formatDate(DateTime date) {
+      return '${date.day.toString().padLeft(2, '0')}.'
+          '${date.month.toString().padLeft(2, '0')}.'
+          '${date.year}';
+    }
+
+    return '${formatDate(start)} - ${formatDate(end)}';
   }
 
-  int paymentIndex() {
-    final state = context.read<DashboardCubit>().state;
-    final paymentTrend = state.statsResponse!.data.paymentTrend;
+  // Diagramma sarlavhasi
+  String headlineText(DashboardState state) {
+    final isPechat = state.statisticsBool;
 
-    final int ortacha = paymentTrend.isEmpty
-        ? 0
-        : (paymentTrend.fold<int>(0, (sum, item) => sum + item.pechatCount) /
-        paymentTrend.length)
-        .round();
-    return ortacha;
+    if (state.chip[4].selected) {
+      return isPechat
+          ? 'Soatbay berilgan muhrlar'
+          : 'Soatbay naqdlashtirish summasi';
+    } else if (state.chip[3].selected) {
+      return isPechat
+          ? 'Kunbay berilgan muhrlar'
+          : 'Kunbay naqdlashtirish summasi';
+    } else if (state.chip[2].selected) {
+      return isPechat
+          ? 'Oylik berilgan muhrlar'
+          : 'Oylik naqdlashtirish summasi';
+    } else if (state.chip[1].selected) {
+      return isPechat
+          ? 'Yillik berilgan muhrlar'
+          : 'Yillik naqdlashtirish summasi';
+    } else {
+      return isPechat
+          ? 'Barcha vaqt bo‘yicha berilgan muhrlar'
+          : 'Barcha vaqt bo‘yicha naqdlashtirish summasi';
+    }
   }
 
-  int pechatIndex() {
-    final state = context.read<DashboardCubit>().state;
-    final pechatTrend = state.statsResponse!.data.pechatTrend;
+  // Eng yuqori nuqta:
+  // Pechat -> count
+  // Naqdlashtirish -> summa
+  String peakText(DashboardState state) {
+    final response = state.statsResponse;
 
-    final int ortachaPechat = pechatTrend.isEmpty
-        ? 0
-        : (pechatTrend.fold<int>(0, (sum, item) => sum + item.count) /
-        pechatTrend.length)
-        .round();
-    return ortachaPechat;
+    if (response == null) {
+      return '--';
+    }
+
+    final data = response.data;
+
+    if (state.statisticsBool) {
+      final list = data.pechatTrend
+          .where((e) => e.count > 0 && e.summa > 0)
+          .toList();
+
+      if (list.isEmpty) {
+        return '--';
+      }
+
+      final peak = list.reduce(
+            (a, b) => a.count >= b.count ? a : b,
+      );
+
+      return '${peak.label} (${peak.count} ta)';
+    } else {
+      final list = data.paymentTrend
+          .where((e) => e.summa > 0)
+          .toList();
+
+      if (list.isEmpty) {
+        return '--';
+      }
+
+      final peak = list.reduce(
+            (a, b) => a.summa >= b.summa ? a : b,
+      );
+
+      return '${peak.label} (${peak.summa} so‘m)';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
+
     return BlocBuilder<DashboardCubit, DashboardState>(
       builder: (context, state) {
-        final data = state.statsResponse!.data;
-        final isPechat = state.statisticsBool;
-        final Color mainColor = isPechat
-            ?myTheme.phonColor: myTheme.globalColor;
+        final response = state.statsResponse;
 
-        final List<int> pichatIndex = AuthRepository.findPeakIndexes(
-          data.pechatTrend,
-          data.paymentTrend,
-        );
-        final List<int> peyIndex = AuthRepository.findPaymentPeakIndexes(
-          data.paymentTrend,
-          data.pechatTrend,
-        );
-
-        String peakText = "--";
-        if (isPechat) {
-          if (pichatIndex.isNotEmpty) {
-            final e = data.pechatTrend[pichatIndex[0]];
-            peakText = "${e.label} (${e.count} ta)";
-          }
-        } else {
-          if (peyIndex.isNotEmpty) {
-            final e = data.paymentTrend[peyIndex[0]];
-            peakText = "${e.label} (${e.pechatCount} ta)";
-          }
+        if (response == null) {
+          return const Center(
+            child: CircularProgressIndicator(),
+          );
         }
 
+        final data = response.data;
+        final isPechat = state.statisticsBool;
+
+        final Color mainColor =
+        isPechat ? myTheme.phonColor : myTheme.globalColor;
+
+        final String peak = peakText(state);
+
         return Container(
-          padding: .symmetric(vertical: 14.h, horizontal: 14.w),
+          padding: EdgeInsets.symmetric(
+            vertical: 14.h,
+            horizontal: 14.w,
+          ),
           decoration: AppTextFormStyle.container(
             color: myTheme.textColor,
             shadow: true,
@@ -105,44 +179,59 @@ class _StatisticsState extends State<Statistics> {
           ),
           child: Column(
             children: [
-              // ---------- Sarlavha ----------
+              // Sarlavha
               ListTileWidget(
                 peding: true,
                 selected: Text(
-                  "24 soatlik dinamika",
+                  name(state),
                   style: AppTextStyles.style14.copyWith(
                     color: myTheme.text,
-                    fontWeight: .bold,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
                 unselected: Text(
-                  "Smena soatlari bo'yicha tahlil",
-                  style: AppTextStyles.style10.copyWith(color: myTheme.text),
+                  state.chip[4].selected
+                      ? 'Smena soatlari bo‘yicha tahlil'
+                      : 'Tanlangan davr bo‘yicha tahlil',
+                  style: AppTextStyles.style10.copyWith(
+                    color: myTheme.text,
+                  ),
                 ),
                 leading: ContainerWidget(
                   vertical: 46.h,
                   horizontal: 44.w,
-                  assets: "assets/img.png",
+                  assets: 'assets/img.png',
                   assetsHorizontal: 16.75,
                   assetsVertical: 17.5,
                   assetsColor: myTheme.globalColor,
                   boxDecoration: AppTextFormStyle.container(
-                    borderColor: myTheme.globalColor.withValues(alpha: 0.1),
-                    color: myTheme.globalColor.withValues(alpha: 0.1),
+                    borderColor:
+                    myTheme.globalColor.withValues(alpha: 0.1),
+                    color:
+                    myTheme.globalColor.withValues(alpha: 0.1),
                   ),
                 ),
                 trailing: Container(
-                  padding: .symmetric(vertical: 5.h, horizontal: 10.h),
+                  padding: EdgeInsets.symmetric(
+                    vertical: 5.h,
+                    horizontal: 10.w,
+                  ),
                   decoration: AppTextFormStyle.container(
-                    color: myTheme.unselctedColor.withValues(alpha: 0.1),
+                    color: myTheme.unselctedColor.withValues(
+                      alpha: 0.1,
+                    ),
                   ),
                   child: Row(
-                    mainAxisSize: .min,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.access_time, color: myTheme.text, size: 14.w),
+                      Icon(
+                        Icons.access_time,
+                        color: myTheme.text,
+                        size: 14.w,
+                      ),
                       SizedBox(width: 2.w),
                       Text(
-                        "${state.filiallPagel[state.index].shift1Start.substring(0, 5)}-${state.filiallPagel[state.index].shift2End.substring(0, 5)}",
+                        endStart(state),
                         style: AppTextStyles.style10.copyWith(
                           color: myTheme.text,
                         ),
@@ -152,12 +241,17 @@ class _StatisticsState extends State<Statistics> {
                 ),
               ),
 
-              // ---------- Pechatlash / Naqdlashtirish tugmalari ----------
+              // Pechatlash / Naqdlashtirish tugmalari
               Container(
-                padding: .symmetric(vertical: 3.h, horizontal: 3.w),
-                margin: .symmetric(vertical: 10.h),
+                padding: EdgeInsets.symmetric(
+                  vertical: 3.h,
+                  horizontal: 3.w,
+                ),
+                margin: EdgeInsets.symmetric(vertical: 10.h),
                 decoration: AppTextFormStyle.container(
-                  color: myTheme.unselctedCardColor.withValues(alpha: 0.7),
+                  color: myTheme.unselctedCardColor.withValues(
+                    alpha: 0.7,
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -168,34 +262,41 @@ class _StatisticsState extends State<Statistics> {
                           style: AppTextFormStyle.buttonStyleBorder(
                             button: true,
                             padding: true,
-                            background: state.statisticsBool
-                                ? myTheme.globalColor.withValues(alpha: 0.1)
-                                : myTheme.unselctedCardColor.withValues(
-                              alpha: 0.6,
-                            ),
-                            foreground: state.statisticsBool
+                            background: isPechat
+                                ? myTheme.globalColor.withValues(
+                              alpha: 0.1,
+                            )
+                                : myTheme.unselctedCardColor
+                                .withValues(alpha: 0.6),
+                            foreground: isPechat
                                 ? myTheme.globalColor
                                 : myTheme.text,
                           ),
                           onPressed: () {
-                            context.read<DashboardCubit>().statisticsPage(true);
+                            context
+                                .read<DashboardCubit>()
+                                .statisticsPage(true);
                           },
                           child: Row(
-                            mainAxisSize: .min,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Image.asset(
-                                "assets/stamp.png",
+                                'assets/stamp.png',
                                 width: 16.w,
-                                color: state.statisticsBool
+                                color: isPechat
                                     ? myTheme.globalColor
                                     : myTheme.text,
                               ),
-                              Text(
-                                " Pechatlash",
-                                style: AppTextStyles.style12.copyWith(
-                                  color: state.statisticsBool
-                                      ? myTheme.globalColor
-                                      : myTheme.text,
+                              Flexible(
+                                child: Text(
+                                  ' Pechatlash',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.style12.copyWith(
+                                    color: isPechat
+                                        ? myTheme.globalColor
+                                        : myTheme.text,
+                                  ),
                                 ),
                               ),
                               SizedBox(width: 5.w),
@@ -204,9 +305,10 @@ class _StatisticsState extends State<Statistics> {
                                   color: myTheme.phonColor.withValues(
                                     alpha: 0.1,
                                   ),
-                                  borderRadius: BorderRadius.circular(10.r),
+                                  borderRadius:
+                                  BorderRadius.circular(10.r),
                                 ),
-                                padding: .symmetric(
+                                padding: EdgeInsets.symmetric(
                                   vertical: 5.h,
                                   horizontal: 10.w,
                                 ),
@@ -222,6 +324,7 @@ class _StatisticsState extends State<Statistics> {
                         ),
                       ),
                     ),
+                    SizedBox(width: 4.w),
                     Expanded(
                       child: SizedBox(
                         height: 48.h,
@@ -229,43 +332,55 @@ class _StatisticsState extends State<Statistics> {
                           style: AppTextFormStyle.buttonStyleBorder(
                             button: true,
                             padding: true,
-                            background: state.statisticsBool
-                                ? myTheme.unselctedCardColor.withValues(
-                              alpha: 0.6,
+                            background: !isPechat
+                                ? myTheme.globalColor.withValues(
+                              alpha: 0.1,
                             )
-                                : myTheme.globalColor.withValues(alpha: 0.1),
-                            foreground: state.statisticsBool
-                                ? myTheme.text
-                                : myTheme.globalColor,
+                                : myTheme.unselctedCardColor
+                                .withValues(alpha: 0.6),
+                            foreground: !isPechat
+                                ? myTheme.globalColor
+                                : myTheme.text,
                           ),
                           onPressed: () {
-                            context.read<DashboardCubit>().statisticsPage(
-                              false,
-                            );
+                            context
+                                .read<DashboardCubit>()
+                                .statisticsPage(false);
                           },
                           child: Row(
-                            mainAxisSize: .min,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Image.asset(
-                                "assets/money.png",
+                                'assets/money.png',
                                 width: 16.w,
-                                color: state.statisticsBool
-                                    ? myTheme.text
-                                    : myTheme.globalColor,
+                                color: !isPechat
+                                    ? myTheme.globalColor
+                                    : myTheme.text,
                               ),
                               Flexible(
                                 child: Text(
+                                  ' Naqdlashtirish',
                                   maxLines: 1,
-                                  overflow: .ellipsis,
-                                  " Naqdlashtirish",
-                                  style: AppTextStyles.style12,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.style12.copyWith(
+                                    color: !isPechat
+                                        ? myTheme.globalColor
+                                        : myTheme.text,
+                                  ),
                                 ),
                               ),
-                              SizedBox(width: 8.w),
-                              Text(
-                                data.summary.paymentPechatCount.toString(),
-                                style: AppTextStyles.style12.copyWith(
-                                  color: myTheme.logUot.withValues(alpha: 0.7),
+                              SizedBox(width: 5.w),
+                              Flexible(
+                                child: Text(
+                                  data.summary.paymentPechatCount
+                                      .toString(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.style12.copyWith(
+                                    color: myTheme.logUot.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -276,42 +391,61 @@ class _StatisticsState extends State<Statistics> {
                   ],
                 ),
               ),
+
               SizedBox(height: 7.h),
 
-              // ---------- Sarlavha va Pik ----------
+              // Diagramma sarlavhasi va maksimum
               Row(
-                crossAxisAlignment: .center,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 mainAxisAlignment: .spaceBetween,
                 children: [
-                  Row(
-                    crossAxisAlignment: .center,
-                    mainAxisSize: .min,
-                    children: [
-                      CircleAvatar(backgroundColor: mainColor, radius: 8.r),
-                      SizedBox(width: 4.w),
-                      Text(
-                        isPechat
-                            ? "Soatbay berilgan muhrlar"
-                            : "Soatbay naqdlashtirilgan muhrlar",
-                        style: AppTextStyles.style12.copyWith(
-                          color: myTheme.text,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: mainColor,
+                          radius: 8.r,
                         ),
-                      ),
-                    ],
+                        SizedBox(width: 4.w),
+                        Expanded(
+                          child: Text(
+                            headlineText(state),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.style12.copyWith(
+                              color: myTheme.text,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  SizedBox(width: 6.w),
                   Container(
-                    padding: .symmetric(horizontal: 8.w, vertical: 8.h),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 8.w,
+                      vertical: 8.h,
+                    ),
                     decoration: AppTextFormStyle.container(
                       color: mainColor.withValues(alpha: 0.1),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.trending_up, size: 14.w, color: mainColor),
+                        Icon(
+                          Icons.trending_up,
+                          size: 14.w,
+                          color: mainColor,
+                        ),
                         SizedBox(width: 2.w),
-                        Text(
-                          "Pik: $peakText",
-                          style: AppTextStyles.style10.copyWith(
-                            color: mainColor,
+                        Flexible(
+                          child: Text(
+                            'Pik: $peak',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.style10.copyWith(
+                              color: mainColor,
+                            ),
                           ),
                         ),
                       ],
@@ -319,15 +453,20 @@ class _StatisticsState extends State<Statistics> {
                   ),
                 ],
               ),
+
               SizedBox(height: 14.h),
 
-              // ---------- Diagramma ----------
+              // Diagramma
               Container(
+                width: double.infinity,
                 decoration: AppTextFormStyle.container(
                   color: myTheme.unselctedColor.withValues(alpha: 0.2),
                 ),
-                padding: .symmetric(vertical: 10.h, horizontal: 10.w),
-                child: const PechatBarChart(),
+                padding: EdgeInsets.symmetric(
+                  vertical: 10.h,
+                  horizontal: 10.w,
+                ),
+                child:state.index==0?AllPechatBarChart():const PechatBarChart(),
               ),
             ],
           ),

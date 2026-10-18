@@ -1,6 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:pechat_pay/logon/home/homle_cubit.dart';
+import 'package:pechat_pay/logon/login/login_cubit.dart';
 
 import '../../../../data/style/text_form_style.dart';
 import '../../../../data/style/text_style.dart';
@@ -17,6 +20,31 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
   @override
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
+    String name(){
+      final state=context.read<LoginCubit>().state;
+      return state.token!.stampPauseHours.toString();
+    }
+    String  _openTimeText (){
+      final state=context.read<HomleCubit>().state;
+      final raw =   state.pechatCreateResponse?.data?.openTime ?? '';
+      if (raw.isEmpty) return "—";
+
+      // Matn ichidagi barcha sonlarni olamiz: "0 soat 59 daqiqa" -> [0, 59]
+      final nums = RegExp(r'\d+')
+          .allMatches(raw)
+          .map((m) => int.parse(m.group(0)!))
+          .toList();
+
+      if (nums.length < 2) return raw; // kutilmagan format bo'lsa, o'zini ko'rsatamiz
+
+      final hours = nums[0];
+      final minutes = nums[1];
+
+      if (hours == 0 && minutes == 0) return "1 daqiqadan kam";
+      if (hours == 0) return "$minutes daqiqa";
+      if (minutes == 0) return "$hours soat";
+      return "$hours soat $minutes daqiqa";
+    }
     return  AlertDialog(
       insetPadding: EdgeInsets.symmetric(horizontal: 35.w, vertical: 24.h),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
@@ -56,7 +84,7 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
           SizedBox(height: 5.h),
           Text(
             textAlign: .center,
-            "Ushbu haydovchi oxirgi 2 soat ichida muhr olgan.\nQoidalarga ko'ra takroriy muhr berish taqiqlanadi.",
+            "Ushbu haydovchi oxirgi ${name()} soat ichida muhr olgan.\nQoidalarga ko'ra takroriy muhr berish taqiqlanadi.",
             style: AppTextStyles.style12.copyWith(
               fontWeight: .w500,
               color: myTheme.unselctedColor,
@@ -64,7 +92,9 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
           ),
         ],
       ),
-      content: Container(height: 130.h,
+      content: BlocBuilder<HomleCubit, HomleState>(
+  builder: (context, state) {
+    return Container(height: 130.h,
         decoration: AppTextFormStyle.container(
           color: myTheme.rejectionStampDialog.withValues(alpha: 0.06),
           borderColor: myTheme.rejectionStampDialog,
@@ -85,7 +115,7 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
                 ),
                 Text(
                   textAlign: .center,
-                  "14:30 (45 daqiqa oldin)",
+                  state.pechatCreateResponse!.data!.latestPechat.substring(0, state.pechatCreateResponse!.data!.latestPechat.length-3),
                   style: AppTextStyles.style12.copyWith(
                     fontWeight: .bold,
                     color: myTheme.text,
@@ -107,7 +137,7 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
                 ),
                 Text(
                   textAlign: .center,
-                  "PechatPay — Chilonzor",
+                  context.read<LoginCubit>().state.token!.name,
                   style: AppTextStyles.style12.copyWith(
                     fontWeight: .bold,
                     color: myTheme.text,
@@ -133,9 +163,9 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
                   decoration: AppTextFormStyle.container(
                     color: myTheme.rejectionStampDialog,
                   ),
-                  padding: .symmetric(vertical: 5.h, horizontal: 6.w),
+                  padding: .symmetric(vertical: 5.h, horizontal: 8.w),
                   child: Text(
-                    "1 soat 15 daqiqa",
+                    _openTimeText(),
                     style: AppTextStyles.style12.copyWith(
                       color: myTheme.textColor,
                       fontWeight: .bold,
@@ -146,7 +176,9 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
             ),
           ],
         ),
-      ),
+      );
+  },
+),
       actionsAlignment: .center,
       actions: [
         SizedBox(
@@ -159,19 +191,6 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
               foreground: myTheme.textColor,
             ),
             child: Text("Davom etish", style: AppTextStyles.style14),
-          ),
-        ),
-        SizedBox(height: 10.h),
-        SizedBox(
-          width: MediaQuery.of(context).size.width,
-          height: 44.h,
-          child: ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: AppTextFormStyle.buttonStyle(
-              background: Colors.transparent,
-              foreground: myTheme.text,
-            ),
-            child: Text("Bekor qilish", style: AppTextStyles.style14),
           ),
         ),
       ],

@@ -33,9 +33,9 @@ class _IssuingASealPegesState extends State<IssuingASealPeges> {
 
   bool get isPhone => shortestSide < 600;
 
-  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 840;
+  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 790;
 
-  bool get isTablet => shortestSide >= 840;
+  bool get isTablet => shortestSide >= 790;
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +130,18 @@ class _isPhoneIssuingAselPegesState extends State<isPhoneIssuingAselPeges> {
       _refreshController.loadFailed();
     }
   }
+  String getInitials(String? fullName) {
+    if (fullName == null || fullName.trim().isEmpty) return "P";
+    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
 
+    if (parts.length >= 2) {
+      return "${parts[0][0]}${parts[1][0]}".toUpperCase();
+    } else if (parts.length == 1) {
+      final name = parts[0];
+      return name.substring(0, name.length >= 2 ? 2 : name.length).toUpperCase();
+    }
+    return "P";
+  }
   @override
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
@@ -193,15 +204,7 @@ class _isPhoneIssuingAselPegesState extends State<isPhoneIssuingAselPeges> {
                                   radius: 28.r,
                                   backgroundColor: widget.color,
                                   child: Text(
-                                    state.driverDetailData!.driver.name
-                                                .split(" ")
-                                                .length >
-                                            1
-                                        ? "${state.driverDetailData!.driver.name.split(" ")[0].substring(0, 1)}${state.driverDetailData!.driver.name.split(" ")[1].substring(0, 1)}"
-                                        : state.driverDetailData!.driver.name
-                                              .split(" ")[0]
-                                              .substring(0, 2)
-                                              .toUpperCase(),
+                                    getInitials(state.driverDetailData?.driver.name),
                                     style: AppTextStyles.style14.copyWith(
                                       fontWeight: .bold,
                                       color: myTheme.textColor,
@@ -987,7 +990,18 @@ class _isSmallTableteIssuingAselPegesState
       _refreshController.loadFailed();
     }
   }
+  String getInitials(String? fullName) {
+    if (fullName == null || fullName.trim().isEmpty) return "P";
+    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
 
+    if (parts.length >= 2) {
+      return "${parts[0][0]}${parts[1][0]}".toUpperCase();
+    } else if (parts.length == 1) {
+      final name = parts[0];
+      return name.substring(0, name.length >= 2 ? 2 : name.length).toUpperCase();
+    }
+    return "P";
+  }
   @override
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
@@ -1048,15 +1062,7 @@ class _isSmallTableteIssuingAselPegesState
                                   radius: 28.r,
                                   backgroundColor: widget.color,
                                   child: Text(
-                                    state.driverDetailData!.driver.name
-                                                .split(" ")
-                                                .length >
-                                            1
-                                        ? "${state.driverDetailData!.driver.name.split(" ")[0].substring(0, 1)}${state.driverDetailData!.driver.name.split(" ")[1].substring(0, 1)}"
-                                        : state.driverDetailData!.driver.name
-                                              .split(" ")[0]
-                                              .substring(0, 2)
-                                              .toUpperCase(),
+                                    getInitials(state.driverDetailData?.driver.name),
                                     style: AppTextStyles.style14.copyWith(
                                       fontWeight: .bold,
                                       color: myTheme.textColor,
@@ -1843,7 +1849,18 @@ class _isTabletTableteIssuingAselPegesState
       _refreshController.loadFailed();
     }
   }
+  String getInitials(String? fullName) {
+    if (fullName == null || fullName.trim().isEmpty) return "P";
+    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
 
+    if (parts.length >= 2) {
+      return "${parts[0][0]}${parts[1][0]}".toUpperCase();
+    } else if (parts.length == 1) {
+      final name = parts[0];
+      return name.substring(0, name.length >= 2 ? 2 : name.length).toUpperCase();
+    }
+    return "P";
+  }
   @override
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
@@ -1908,18 +1925,8 @@ class _isTabletTableteIssuingAselPegesState
                                   radius: 28.r,
                                   backgroundColor: widget.color,
                                   child: Text(
-                                    state.driverDetailData!.driver.name
-                                        .split(" ")
-                                        .length >
-                                        1
-                                        ? "${state.driverDetailData!.driver.name.split(" ")[0].substring(0, 1)}${state.driverDetailData!.driver.name.split(" ")[1].substring(0, 1)}"
-                                        : state
-                                        .driverDetailData!
-                                        .driver
-                                        .name
-                                        .split(" ")[0]
-                                        .substring(0, 2)
-                                        .toUpperCase(),
+                                    getInitials(state.driverDetailData?.driver.name),
+
                                     style: AppTextStyles.style14
                                         .copyWith(
                                       fontWeight: .bold,

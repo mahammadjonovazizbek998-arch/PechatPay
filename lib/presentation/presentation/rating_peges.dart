@@ -53,9 +53,9 @@ class _RatingPegesState extends State<RatingPeges> {
 
   bool get isPhone => shortestSide < 600;
 
-  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 840;
+  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 790;
 
-  bool get isTablet => shortestSide >= 840;
+  bool get isTablet => shortestSide >= 790;
   @override
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
@@ -195,6 +195,18 @@ class _RatingPegesState extends State<RatingPeges> {
                         SliverToBoxAdapter(child: DayPage()),
                       ],
                       if (state.chip[3].selected == true) ...[
+                        SliverToBoxAdapter(child: SizedBox(height: 12.h)),
+                        SliverToBoxAdapter(child: WeekPeges()),
+                      ],
+                      if (state.chip[2].selected == true) ...[
+                        SliverToBoxAdapter(child: SizedBox(height: 12.h)),
+                        SliverToBoxAdapter(child: WeekPeges()),
+                      ],
+                      if (state.chip[1].selected == true) ...[
+                        SliverToBoxAdapter(child: SizedBox(height: 12.h)),
+                        SliverToBoxAdapter(child: WeekPeges()),
+                      ],
+                      if (state.chip[0].selected == true) ...[
                         SliverToBoxAdapter(child: SizedBox(height: 12.h)),
                         SliverToBoxAdapter(child: WeekPeges()),
                       ],

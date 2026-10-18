@@ -135,7 +135,7 @@ class _ProfilComponetsState extends State<ProfilComponets> {
                     ),
                     unselected: Text(
                       textAlign: .start,
-                      "Markaziy dispetcher (24/7 aloqa)",
+                      "Dasturchi bilan bog'laning",
                       style: AppTextStyles.style13.copyWith(
                         fontWeight: .w500,
                         color: myTheme.text.withValues(alpha: 0.8),

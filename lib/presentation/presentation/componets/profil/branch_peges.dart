@@ -29,9 +29,9 @@ class _BranchPegesState extends State<BranchPeges> {
 
   bool get isPhone => shortestSide < 600;
 
-  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 840;
+  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 790;
 
-  bool get isTablet => shortestSide >= 840;
+  bool get isTablet => shortestSide >= 790;
 
   @override
   Widget build(BuildContext context) {
@@ -359,31 +359,44 @@ class _IsTabletBranchPegesState extends State<IsTabletBranchPeges> {
                           ),
                         ),
                         SliverToBoxAdapter(child: SizedBox(height: 12.h)),
-                        SliverGrid.builder(
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                mainAxisSpacing: 10.h,
-                                crossAxisSpacing: 10.w,
-                                childAspectRatio: 1.06,
-                              ),
-                          itemCount: state.filiallPagel.length,
-                          itemBuilder: (context, index) {
-                            if (state.filiallPagel[index].id ==
-                                holat.token!.id) {
-                              return BranchComponets(
-                                myBranch: true,
-                                isacctiv: true,
-                                tokenModelApiUserModel:
-                                state.filiallPagel[index],
-                              );
-                            } else {
-                              return  BranchComponets(
-                                myBranch: true,
-                                tokenModelApiUserModel:
-                                state.filiallPagel[index],
-                              );
+                        SliverList.separated(
+                          itemCount: (state.filiallPagel.length / 2).ceil(),
+                          separatorBuilder: (BuildContext context, int index) {
+                            return SizedBox(height: 10.h);
+                          },
+                          itemBuilder: (context, row) {
+                            final first = row * 2;
+                            final second = first + 1;
+
+                            Widget card(int index) {
+                              if (state.filiallPagel[index].id == holat.token!.id) {
+                                return BranchComponets(
+                                  myBranch: true,
+                                  isacctiv: true,
+                                  tokenModelApiUserModel: state.filiallPagel[index],
+                                );
+                              } else {
+                                return BranchComponets(
+                                  myBranch: true,
+                                  tokenModelApiUserModel: state.filiallPagel[index],
+                                );
+                              }
                             }
+
+                            return IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(child: card(first)),
+                                  SizedBox(width: 10.w),
+                                  Expanded(
+                                    child: second < state.filiallPagel.length
+                                        ? card(second)
+                                        : const SizedBox(),
+                                  ),
+                                ],
+                              ),
+                            );
                           },
                         ),
                         SliverToBoxAdapter(child: SizedBox(height: 12.h)),

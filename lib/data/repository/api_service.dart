@@ -304,4 +304,8 @@ class ApiService {
       }),
     );
   }
+  Future<http.Response>contact(){
+    final Uri uri = Uri.parse("$url/contact");
+    return _get(uri,withAuth: true);
+  }
 }
