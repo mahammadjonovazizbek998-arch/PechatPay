@@ -30,6 +30,7 @@ class _HomePegesState extends State<HomePeges> {
 
   @override
   Widget build(BuildContext context) {
+    final myTheme = Theme.of(context).extension<ThemeClass>()!;
     return Scaffold(
       appBar: isPhone ? AppBarWidget() : null,
       body: isPhone
@@ -37,6 +38,16 @@ class _HomePegesState extends State<HomePeges> {
           : isSmallTablet
           ? isSmallTabletHomePagesWidget()
           : isTabletHomePegesWidget(),
+
+      // floatingActionButton: SizedBox(
+      //   height: 54.h,
+      //   width: 54.w,
+      //   child: FloatingActionButton(
+      //     backgroundColor: myTheme.globalColor,
+      //      onPressed: () {  },
+      //     child: Icon(Icons.qr_code_scanner, color: myTheme.textColor, size: 22.w),
+      //   ),
+      // ),
     );
   }
 }
