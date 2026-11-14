@@ -19,6 +19,7 @@ import '../../logon/tasks/tasks_cubit.dart';
 
 import 'componets/dialog/logout_dialog.dart';
 
+import 'componets/qr_scanner_page.dart';
 import 'home_peges.dart';
 
 class MainHomePeges extends StatefulWidget {
@@ -41,6 +42,7 @@ class _HomePegesState extends State<MainHomePeges> {
   final List<Widget> _pages = [
     HomePeges(),
     TasksPeges(),
+    QrScannerPage(),
     RatingPeges(),
     ProfilePeges(),
   ];
@@ -90,6 +92,7 @@ class AdaptiveNavScaffold extends StatefulWidget {
   static const List<(String, String, double)> _items = [
     ("assets/img_6.png", "Bosh sahifa", 18),
     ("assets/img_5.png", "Haydovchilar", 18),
+    ("assets/qr-code (1).png", "QR kod", 18),
     ("assets/img_4.png", "Hisobot", 18),
     ("assets/img_7.png", "Profil", 17.5),
   ];
