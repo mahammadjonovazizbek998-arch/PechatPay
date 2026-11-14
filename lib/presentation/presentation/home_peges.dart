@@ -39,15 +39,15 @@ class _HomePegesState extends State<HomePeges> {
           ? isSmallTabletHomePagesWidget()
           : isTabletHomePegesWidget(),
 
-      // floatingActionButton: SizedBox(
-      //   height: 54.h,
-      //   width: 54.w,
-      //   child: FloatingActionButton(
-      //     backgroundColor: myTheme.globalColor,
-      //      onPressed: () {  },
-      //     child: Icon(Icons.qr_code_scanner, color: myTheme.textColor, size: 22.w),
-      //   ),
-      // ),
+      floatingActionButton: SizedBox(
+        height: 54.h,
+        width: 54.w,
+        child: FloatingActionButton(
+          backgroundColor: myTheme.globalColor,
+           onPressed: () {  },
+          child: Icon(Icons.qr_code_scanner, color: myTheme.textColor, size: 22.w),
+        ),
+      ),
     );
   }
 }

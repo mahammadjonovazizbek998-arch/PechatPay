@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -46,14 +49,29 @@ void main() async {
   );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   // Katta planshet uchun UI masshtabi.
   static const double _tabletScale = 1.25;
 
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
 
-
+class _MyAppState extends State<MyApp> {
+  StreamSubscription<List<ConnectivityResult>>? subscription;
+  bool _isConnectivity = true;
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    subscription = Connectivity().onConnectivityChanged.listen((result) {
+      setState(() {
+        _isConnectivity = !result.contains(ConnectivityResult.none);
+      });
+    });
+  }
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
@@ -64,7 +82,7 @@ class MyApp extends StatelessWidget {
 
     final Size designSize = isPhone
         ? const Size(390, 884)
-        : Size(size.width / _tabletScale, size.height / _tabletScale);
+        : Size(size.width / MyApp._tabletScale, size.height / MyApp._tabletScale);
 
     return ScreenUtilInit(
       designSize: designSize,
@@ -110,7 +128,7 @@ class MyApp extends StatelessWidget {
                 extensions: [darkCustom],
               ),
 
-              home: BlocBuilder<ThemeCubit, ThemeState>(
+              home:_isConnectivity? BlocBuilder<ThemeCubit, ThemeState>(
                 builder: (ctx, state) {
                   if (state is! ThemeFinish) {
                     return const CircularIndicator();
@@ -137,7 +155,7 @@ class MyApp extends StatelessWidget {
                     },
                   );
                 },
-              ),
+              ):Network(),
             );
           },
         );
@@ -157,6 +175,191 @@ class CircularIndicator extends StatelessWidget {
       body: Center(
         child: CircularProgressIndicator(
           color: myTheme.globalColor.withValues(alpha: 0.7),
+        ),
+      ),
+    );
+  }
+}
+
+class Network extends StatefulWidget {
+  const Network({super.key});
+
+  @override
+  State<Network> createState() => _NetworkState();
+}
+
+class _NetworkState extends State<Network>
+    with SingleTickerProviderStateMixin {
+
+  late AnimationController _controller;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+
+    _animation = Tween<double>(
+      begin: 0.9,
+      end: 1.1,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeInOut,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 28.w),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+
+                // Internet belgisi
+                ScaleTransition(
+                  scale: _animation,
+                  child: Container(
+                    width: 170.w,
+                    height: 170.w,
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(
+                        alpha: 0.08,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Container(
+                        width: 125.w,
+                        height: 125.w,
+                        decoration: BoxDecoration(
+                          color: colors.primary.withValues(
+                            alpha: 0.12,
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.wifi_off_rounded,
+                          size: 65.sp,
+                          color: colors.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                SizedBox(height: 38.h),
+
+                // Sarlavha
+                Text(
+                  "Internet aloqasi mavjud emas",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 23.sp,
+                    fontWeight: FontWeight.w800,
+                    color: colors.onSurface,
+                  ),
+                ),
+
+                SizedBox(height: 14.h),
+
+                // Izoh
+                Text(
+                  "PechatPay ilovasidan foydalanish uchun "
+                      "internetga ulanishingiz kerak. "
+                      "Wi-Fi yoki mobil internetni yoqing.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15.sp,
+                    height: 1.6,
+                    fontWeight: FontWeight.w500,
+                    color: colors.onSurface.withValues(
+                      alpha: 0.65,
+                    ),
+                  ),
+                ),
+
+                SizedBox(height: 32.h),
+
+                // Holat
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 18.w,
+                    vertical: 12.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(30.r),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 9.w,
+                        height: 9.w,
+                        decoration: const BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      SizedBox(width: 9.w),
+                      Text(
+                        "Aloqa uzilgan",
+                        style: TextStyle(
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                SizedBox(height: 35.h),
+
+                // Tavsiya
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.lightbulb_outline_rounded,
+                      color: colors.primary,
+                      size: 20.sp,
+                    ),
+                    SizedBox(width: 8.w),
+                    Text(
+                      "Internetni yoqib qayta urinib ko'ring",
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: colors.onSurface.withValues(
+                          alpha: 0.6,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
