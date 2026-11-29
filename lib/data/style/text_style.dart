@@ -37,4 +37,7 @@ class AppTextStyles {
 
   static TextStyle get style10 =>
       TextStyle(fontSize: 10.sp, fontWeight: FontWeight.w600);
+  static TextStyle get style8 =>
+      TextStyle(fontSize: 8.sp, fontWeight: FontWeight.w600);
 }
+

@@ -24,7 +24,7 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
       final state=context.read<LoginCubit>().state;
       return state.token!.stampPauseHours.toString();
     }
-    String  _openTimeText (){
+    String  openTimeText (){
       final state=context.read<HomleCubit>().state;
       final raw =   state.pechatCreateResponse?.data?.openTime ?? '';
       if (raw.isEmpty) return "—";
@@ -165,7 +165,7 @@ class _RejectionStampDialogState extends State<RejectionStampDialog> {
                   ),
                   padding: .symmetric(vertical: 5.h, horizontal: 8.w),
                   child: Text(
-                    _openTimeText(),
+                    openTimeText(),
                     style: AppTextStyles.style12.copyWith(
                       color: myTheme.textColor,
                       fontWeight: .bold,

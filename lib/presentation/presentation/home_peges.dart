@@ -8,8 +8,10 @@ import '../../data/style/text_form_style.dart';
 import '../../data/style/text_style.dart';
 import '../../data/theme/theme_class.dart';
 import 'componets/app_bar_widget.dart';
+import 'componets/qr_scanner_page.dart';
 import 'componets/serarch_bar.dart';
 import 'componets/smart_refresher_widget.dart';
+import 'componets/taxis/issuing_a_seal_peges.dart';
 import 'componets/taxis/taxis_widget.dart';
 
 class HomePeges extends StatefulWidget {
@@ -20,7 +22,10 @@ class HomePeges extends StatefulWidget {
 }
 
 class _HomePegesState extends State<HomePeges> {
-  double get shortestSide => MediaQuery.sizeOf(context).shortestSide;
+  double get shortestSide =>
+      MediaQuery
+          .sizeOf(context)
+          .shortestSide;
 
   bool get isPhone => shortestSide < 600;
 
@@ -30,7 +35,6 @@ class _HomePegesState extends State<HomePeges> {
 
   @override
   Widget build(BuildContext context) {
-    final myTheme = Theme.of(context).extension<ThemeClass>()!;
     return Scaffold(
       appBar: isPhone ? AppBarWidget() : null,
       body: isPhone
@@ -38,16 +42,6 @@ class _HomePegesState extends State<HomePeges> {
           : isSmallTablet
           ? isSmallTabletHomePagesWidget()
           : isTabletHomePegesWidget(),
-
-      floatingActionButton: SizedBox(
-        height: 54.h,
-        width: 54.w,
-        child: FloatingActionButton(
-          backgroundColor: myTheme.globalColor,
-           onPressed: () {  },
-          child: Icon(Icons.qr_code_scanner, color: myTheme.textColor, size: 22.w),
-        ),
-      ),
     );
   }
 }
@@ -112,7 +106,27 @@ class _HomePegesWidgetState extends State<HomePegesWidget> {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
     return BlocConsumer<HomleCubit, HomleState>(
       builder: (context, state) {
-        if (state is HomeLoding && state.historyHomePage == null) {
+        if (state is HomeError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  state.tokenErorrModel.message,
+                  style: AppTextStyles.style12,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 10.h),
+                ElevatedButton(
+                  onPressed: () {
+                    context.read<HomleCubit>().historyHomePage(1);
+                  },
+                  child: const Text("Qayta urinish"),
+                ),
+              ],
+            ),
+          );
+        } else if (state is HomeLoding && state.historyHomePage == null) {
           return Center(
             child: CircularProgressIndicator(color: myTheme.globalColor),
           );
@@ -129,21 +143,94 @@ class _HomePegesWidgetState extends State<HomePegesWidget> {
                     slivers: [
                       SliverToBoxAdapter(
                         child: Form(
-                          child: SizedBox(
-                            height: 44.h,
-                            width: 358.w,
-                            child: TextFormField(
-                              readOnly: true,
-                              showCursor: false,
-                              enableInteractiveSelection: false,
-                              decoration: AppTextFormStyle.sorchText(
-                                color: myTheme.text.withValues(alpha: 0.9),
-                                text:
-                                    "Haydovchi qidirish (ism, tel, davlat raqam)...",
-                                icon: Icon(Icons.search, size: 19.w),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                flex: 7,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: 44.h,
+
+                                    maxHeight: 50.h,
+                                  ),
+                                  child: TextFormField(
+                                    readOnly: true,
+                                    showCursor: false,
+                                    enableInteractiveSelection: false,
+                                    decoration: AppTextFormStyle.sorchText(
+                                      color: myTheme.text.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      text:
+                                      "Haydovchi qidirish (ism, tel, davlat raqam)...",
+                                      icon: Icon(Icons.search, size: 19.w),
+                                    ),
+                                    onTap: () => openSerachBar(context),
+                                  ),
+                                ),
                               ),
-                              onTap: () => openSerachBar(context),
-                            ),
+                              SizedBox(width: 8.w),
+                              Flexible(
+                                flex: 1,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: 44.h,
+
+                                    maxHeight: 50.h,
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: () async {
+                                      final String? code =
+                                      await Navigator.of(
+                                        context,
+                                      ).push<String>(
+                                        // <-- await qo'shildi
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                          const QrScannerPage(
+                                            isTablet: false,
+                                          ),
+                                        ),
+                                      );
+                                      if (!context.mounted) return;
+                                      if (code != null) {
+                                        final parts = code.split(",");
+                                        final idStr = parts[0]
+                                            .split(":")[1]
+                                            .trim();
+                                        final int id = int.parse(idStr);
+                                        final carNumber = parts[1]
+                                            .split(":")[1]
+                                            .trim();
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                IssuingASealPeges(
+                                                  color: Color(0xFF1E3A8A),
+                                                  id: id,
+                                                  carNumber: carNumber,
+                                                ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    style: AppTextFormStyle.buttonStyleBorder(
+                                      background: myTheme.globalColor,
+                                      foreground: myTheme.textColor,
+                                      padding: null,
+                                    ).copyWith(),
+                                    child: SizedBox(
+                                      height: 44.h,
+                                      child: Icon(
+                                        Icons.qr_code_scanner,
+                                        size: 20.w,
+                                        color: myTheme.textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -170,7 +257,8 @@ class _HomePegesWidgetState extends State<HomePegesWidget> {
                                 horizontal: 6.w,
                               ),
                               child: Text(
-                                "${state.historyHomePage!.meta.total} ta topildi",
+                                "${state.historyHomePage!.meta
+                                    .total} ta topildi",
                                 style: AppTextStyles.style12.copyWith(
                                   color: myTheme.globalColor,
                                   fontWeight: .bold,
@@ -220,12 +308,14 @@ class _HomePegesWidgetState extends State<HomePegesWidget> {
               barrierDismissible: false,
               barrierColor: Colors.black54,
               useRootNavigator: true,
-              builder: (_) => PopScope(
-                canPop: false,
-                child: Center(
-                  child: CircularProgressIndicator(color: myTheme.globalColor),
-                ),
-              ),
+              builder: (_) =>
+                  PopScope(
+                    canPop: false,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                          color: myTheme.globalColor),
+                    ),
+                  ),
             ).then((_) => isLoadingShown = false);
           }
         } else {
@@ -303,7 +393,27 @@ class _isSmallTabletHomePagesWidgetState
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
     return BlocConsumer<HomleCubit, HomleState>(
       builder: (context, state) {
-        if (state is HomeLoding && state.historyHomePage == null) {
+        if (state is HomeError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  state.tokenErorrModel.message,
+                  style: AppTextStyles.style12,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 10.h),
+                ElevatedButton(
+                  onPressed: () {
+                    context.read<HomleCubit>().historyHomePage(1);
+                  },
+                  child: const Text("Qayta urinish"),
+                ),
+              ],
+            ),
+          );
+        } else if (state is HomeLoding && state.historyHomePage == null) {
           return Center(
             child: CircularProgressIndicator(color: myTheme.globalColor),
           );
@@ -315,26 +425,99 @@ class _isSmallTabletHomePagesWidgetState
             child: CustomScrollView(
               slivers: [
                 SliverPadding(
-                  padding: .symmetric(horizontal: 16.w,vertical: 16.h),
+                  padding: .symmetric(horizontal: 16.w, vertical: 16.h),
                   sliver: SliverMainAxisGroup(
                     slivers: [
                       SliverToBoxAdapter(
                         child: Form(
-                          child: SizedBox(
-                            height: 44.h,
-                            width: 358.w,
-                            child: TextFormField(
-                              readOnly: true,
-                              showCursor: false,
-                              enableInteractiveSelection: false,
-                              decoration: AppTextFormStyle.sorchText(
-                                color: myTheme.text.withValues(alpha: 0.9),
-                                text:
-                                    "Haydovchi qidirish (ism, tel, davlat raqam)...",
-                                icon: Icon(Icons.search, size: 19.w),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                flex: 7,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: 44.h,
+
+                                    maxHeight: 50.h,
+                                  ),
+                                  child: TextFormField(
+                                    readOnly: true,
+                                    showCursor: false,
+                                    enableInteractiveSelection: false,
+                                    decoration: AppTextFormStyle.sorchText(
+                                      color: myTheme.text.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      text:
+                                      "Haydovchi qidirish (ism, tel, davlat raqam)...",
+                                      icon: Icon(Icons.search, size: 19.w),
+                                    ),
+                                    onTap: () => openSerachBar(context),
+                                  ),
+                                ),
                               ),
-                              onTap: () => openSerachBar(context),
-                            ),
+                              SizedBox(width: 8.w),
+                              Flexible(
+                                flex: 1,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: 44.h,
+
+                                    maxHeight: 50.h,
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: () async {
+                                      final String? code =
+                                      await Navigator.of(
+                                        context,
+                                      ).push<String>(
+                                        // <-- await qo'shildi
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                          const QrScannerPage(
+                                            isTablet: false,
+                                          ),
+                                        ),
+                                      );
+                                      if (!context.mounted) return;
+                                      if (code != null) {
+                                        final parts = code.split(",");
+                                        final idStr = parts[0]
+                                            .split(":")[1]
+                                            .trim();
+                                        final int id = int.parse(idStr);
+                                        final carNumber = parts[1]
+                                            .split(":")[1]
+                                            .trim();
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                IssuingASealPeges(
+                                                  color: Color(0xFF1E3A8A),
+                                                  id: id,
+                                                  carNumber: carNumber,
+                                                ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    style: AppTextFormStyle.buttonStyleBorder(
+                                      background: myTheme.globalColor,
+                                      foreground: myTheme.textColor,
+                                      padding: null,
+                                    ).copyWith(),
+                                    child: SizedBox(
+                                      height: 44.h,
+                                      child: Icon(
+                                        Icons.qr_code_scanner,
+                                        size: 20.w,
+                                        color: myTheme.textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -361,7 +544,8 @@ class _isSmallTabletHomePagesWidgetState
                                 horizontal: 6.w,
                               ),
                               child: Text(
-                                "${state.historyHomePage!.meta.total} ta topildi",
+                                "${state.historyHomePage!.meta
+                                    .total} ta topildi",
                                 style: AppTextStyles.style12.copyWith(
                                   color: myTheme.globalColor,
                                   fontWeight: .bold,
@@ -411,12 +595,14 @@ class _isSmallTabletHomePagesWidgetState
               barrierDismissible: false,
               barrierColor: Colors.black54,
               useRootNavigator: true,
-              builder: (_) => PopScope(
-                canPop: false,
-                child: Center(
-                  child: CircularProgressIndicator(color: myTheme.globalColor),
-                ),
-              ),
+              builder: (_) =>
+                  PopScope(
+                    canPop: false,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                          color: myTheme.globalColor),
+                    ),
+                  ),
             ).then((_) => isLoadingShown = false);
           }
         } else {
@@ -429,17 +615,18 @@ class _isSmallTabletHomePagesWidgetState
     );
   }
 }
+
 // ignore: camel_case_types
 class isTabletHomePegesWidget extends StatefulWidget {
   const isTabletHomePegesWidget({super.key});
 
   @override
-  State<isTabletHomePegesWidget> createState() => _isTabletHomePegesWidgetState();
+  State<isTabletHomePegesWidget> createState() =>
+      _isTabletHomePegesWidgetState();
 }
 
 // ignore: camel_case_types
 class _isTabletHomePegesWidgetState extends State<isTabletHomePegesWidget> {
-
   late final RefreshController _refreshController;
 
   @override
@@ -492,7 +679,27 @@ class _isTabletHomePegesWidgetState extends State<isTabletHomePegesWidget> {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
     return BlocConsumer<HomleCubit, HomleState>(
       builder: (context, state) {
-        if (state is HomeLoding && state.historyHomePage == null) {
+        if (state is HomeError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  state.tokenErorrModel.message,
+                  style: AppTextStyles.style12,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 10.h),
+                ElevatedButton(
+                  onPressed: () {
+                    context.read<HomleCubit>().historyHomePage(1);
+                  },
+                  child: const Text("Qayta urinish"),
+                ),
+              ],
+            ),
+          );
+        } else if (state is HomeLoding && state.historyHomePage == null) {
           return Center(
             child: CircularProgressIndicator(color: myTheme.globalColor),
           );
@@ -504,26 +711,99 @@ class _isTabletHomePegesWidgetState extends State<isTabletHomePegesWidget> {
             child: CustomScrollView(
               slivers: [
                 SliverPadding(
-                  padding: .symmetric(horizontal: 16.w,vertical: 16.h),
+                  padding: .symmetric(horizontal: 16.w, vertical: 16.h),
                   sliver: SliverMainAxisGroup(
                     slivers: [
                       SliverToBoxAdapter(
                         child: Form(
-                          child: SizedBox(
-                            height: 44.h,
-                            width: 358.w,
-                            child: TextFormField(
-                              readOnly: true,
-                              showCursor: false,
-                              enableInteractiveSelection: false,
-                              decoration: AppTextFormStyle.sorchText(
-                                color: myTheme.text.withValues(alpha: 0.9),
-                                text:
-                                "Haydovchi qidirish (ism, tel, davlat raqam)...",
-                                icon: Icon(Icons.search, size: 19.w),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                flex: 7,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: 44.h,
+
+                                    maxHeight: 50.h,
+                                  ),
+                                  child: TextFormField(
+                                    readOnly: true,
+                                    showCursor: false,
+                                    enableInteractiveSelection: false,
+                                    decoration: AppTextFormStyle.sorchText(
+                                      color: myTheme.text.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      text:
+                                      "Haydovchi qidirish (ism, tel, davlat raqam)...",
+                                      icon: Icon(Icons.search, size: 19.w),
+                                    ),
+                                    onTap: () => openSerachBar(context),
+                                  ),
+                                ),
                               ),
-                              onTap: () => openSerachBar(context),
-                            ),
+                              SizedBox(width: 8.w),
+                              Flexible(
+                                flex: 1,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: 44.h,
+
+                                    maxHeight: 50.h,
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: () async {
+                                      final String? code =
+                                      await Navigator.of(
+                                        context,
+                                      ).push<String>(
+                                        // <-- await qo'shildi
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                          const QrScannerPage(
+                                            isTablet: false,
+                                          ),
+                                        ),
+                                      );
+                                      if (!context.mounted) return;
+                                      if (code != null) {
+                                        final parts = code.split(",");
+                                        final idStr = parts[0]
+                                            .split(":")[1]
+                                            .trim();
+                                        final int id = int.parse(idStr);
+                                        final carNumber = parts[1]
+                                            .split(":")[1]
+                                            .trim();
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                IssuingASealPeges(
+                                                  color: Color(0xFF1E3A8A),
+                                                  id: id,
+                                                  carNumber: carNumber,
+                                                ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    style: AppTextFormStyle.buttonStyleBorder(
+                                      background: myTheme.globalColor,
+                                      foreground: myTheme.textColor,
+                                      padding: null,
+                                    ).copyWith(),
+                                    child: SizedBox(
+                                      height: 44.h,
+                                      child: Icon(
+                                        Icons.qr_code_scanner,
+                                        size: 20.w,
+                                        color: myTheme.textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -550,7 +830,8 @@ class _isTabletHomePegesWidgetState extends State<isTabletHomePegesWidget> {
                                 horizontal: 6.w,
                               ),
                               child: Text(
-                                "${state.historyHomePage!.meta.total} ta topildi",
+                                "${state.historyHomePage!.meta
+                                    .total} ta topildi",
                                 style: AppTextStyles.style12.copyWith(
                                   color: myTheme.globalColor,
                                   fontWeight: .bold,
@@ -561,21 +842,27 @@ class _isTabletHomePegesWidgetState extends State<isTabletHomePegesWidget> {
                         ),
                       ),
                       SliverToBoxAdapter(child: SizedBox(height: 10.h)),
-                      SliverPadding(padding: .symmetric(horizontal: 20.w,),sliver: SliverList.separated(
-                        itemBuilder: (ctx, index) {
-                          return TaxisWidget(
-                            key: ValueKey(
-                              state.historyHomePage!.data[index].id,
-                            ),
-                            // ID dan foydalanamiz
-                            driverNoactiveModel: null,
-                            driver: state.historyHomePage!.data[index],
-                          );
-                        },
-                        itemCount: state.historyHomePage!.data.length,
-                        separatorBuilder: (ctx, index) =>
-                            SizedBox(height: 20.h, key: ValueKey("sep_$index")),
-                      ),)
+                      SliverPadding(
+                        padding: .symmetric(horizontal: 20.w),
+                        sliver: SliverList.separated(
+                          itemBuilder: (ctx, index) {
+                            return TaxisWidget(
+                              key: ValueKey(
+                                state.historyHomePage!.data[index].id,
+                              ),
+                              // ID dan foydalanamiz
+                              driverNoactiveModel: null,
+                              driver: state.historyHomePage!.data[index],
+                            );
+                          },
+                          itemCount: state.historyHomePage!.data.length,
+                          separatorBuilder: (ctx, index) =>
+                              SizedBox(
+                                height: 20.h,
+                                key: ValueKey("sep_$index"),
+                              ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -600,12 +887,14 @@ class _isTabletHomePegesWidgetState extends State<isTabletHomePegesWidget> {
               barrierDismissible: false,
               barrierColor: Colors.black54,
               useRootNavigator: true,
-              builder: (_) => PopScope(
-                canPop: false,
-                child: Center(
-                  child: CircularProgressIndicator(color: myTheme.globalColor),
-                ),
-              ),
+              builder: (_) =>
+                  PopScope(
+                    canPop: false,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                          color: myTheme.globalColor),
+                    ),
+                  ),
             ).then((_) => isLoadingShown = false);
           }
         } else {

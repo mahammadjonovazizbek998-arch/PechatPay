@@ -13,6 +13,7 @@ import 'componets/profil/filter_button.dart';
 import 'componets/rating_components/data_widget.dart';
 import 'componets/rating_components/day_page.dart';
 
+
 import 'componets/rating_components/statistics.dart';
 import 'componets/rating_components/top_drivers_card.dart';
 import 'componets/taxis/chip_widget.dart';
@@ -26,6 +27,7 @@ class RatingPeges extends StatefulWidget {
 
 class _RatingPegesState extends State<RatingPeges> {
   bool isLoadingShown = false;
+
   String name() {
     final state = context.read<DashboardCubit>().state;
     final branchName =
@@ -38,7 +40,7 @@ class _RatingPegesState extends State<RatingPeges> {
         : "$branchName filiallar bo'yicha";
 
     if (state.chip[4].selected == true) {
-      return "$displayName 1 kunlik hisob: Kunduzgi smena: ${state.filiallPagel[state.index].shift1Start.substring(0,5)} - ${state.filiallPagel[state.index].shift1End.substring(0,5)}, Tungi smena: ${state.filiallPagel[state.index].shift2Start.substring(0,5)} - ${state.filiallPagel[state.index].shift2End.substring(0,5)}";
+      return "$displayName 1 kunlik hisob: Kunduzgi smena: ${state.filiallPagel[state.index].shift1Start.substring(0, 5)} - ${state.filiallPagel[state.index].shift1End.substring(0, 5)}, Tungi smena: ${state.filiallPagel[state.index].shift2Start.substring(0, 5)} - ${state.filiallPagel[state.index].shift2End.substring(0, 5)}";
     } else if (state.chip[3].selected == true) {
       return "$displayName 1 haftalik hisob: Dushanba: ${state.statsResponse!.data.date!.previousStart!.day.toString().padLeft(2, '0')}.${state.statsResponse!.data.date!.previousStart!.month.toString().padLeft(2, '0')}.${state.statsResponse!.data.date!.previousStart!.year} – Yakshanba: ${state.statsResponse!.data.date!.previousEnd!.day.toString().padLeft(2, '0')}.${state.statsResponse!.data.date!.previousEnd!.month.toString().padLeft(2, '0')}.${state.statsResponse!.data.date!.previousEnd!.year}";
     } else if (state.chip[2].selected == true) {
@@ -49,6 +51,7 @@ class _RatingPegesState extends State<RatingPeges> {
       return '$displayName Barcha vaqt bo\'yicha umumiy hisob';
     }
   }
+
   double get shortestSide => MediaQuery.sizeOf(context).shortestSide;
 
   bool get isPhone => shortestSide < 600;
@@ -56,6 +59,7 @@ class _RatingPegesState extends State<RatingPeges> {
   bool get isSmallTablet => shortestSide >= 600 && shortestSide < 790;
 
   bool get isTablet => shortestSide >= 790;
+
   @override
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
@@ -63,21 +67,41 @@ class _RatingPegesState extends State<RatingPeges> {
     final lineHeight = (style.fontSize ?? 12) * (style.height ?? 1.3);
 
     return Scaffold(
-      appBar:isPhone? AppBarWidget():null,
+      appBar: isPhone ? AppBarWidget() : null,
       body: BlocConsumer<DashboardCubit, DashboardState>(
         builder: (context, state) {
           if (state is DashboardError) {
-            return Center(child: Text("Hatolik yuz berdi"));
-          } else if (state is DashboardLoding &&
-            state.statsResponse == null) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    state.tokenErorrModel.message,
+                    style: AppTextStyles.style12,
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 10.h),
+                  ElevatedButton(
+                    onPressed: () {
+                      context.read<DashboardCubit>().filiallPage();
+                    },
+                    child: const Text("Qayta urinish"),
+                  ),
+                ],
+              ),
+            );
+          } else if (state is DashboardLoding && state.statsResponse == null) {
             return Center(
               child: CircularProgressIndicator(color: myTheme.globalColor),
             );
-          }else{
+          } else {
             return CustomScrollView(
               slivers: [
                 SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: 16.w,vertical: 16.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 16.w,
+                    vertical: 16.h,
+                  ),
                   sliver: SliverMainAxisGroup(
                     slivers: [
                       SliverToBoxAdapter(
@@ -180,9 +204,10 @@ class _RatingPegesState extends State<RatingPeges> {
                               );
                             },
                             scrollDirection: Axis.horizontal,
-                            separatorBuilder: (BuildContext context, int index) {
-                              return SizedBox(width: 8.w);
-                            },
+                            separatorBuilder:
+                                (BuildContext context, int index) {
+                                  return SizedBox(width: 8.w);
+                                },
                           ),
                         ),
                       ),
@@ -210,6 +235,7 @@ class _RatingPegesState extends State<RatingPeges> {
                         SliverToBoxAdapter(child: SizedBox(height: 12.h)),
                         SliverToBoxAdapter(child: WeekPeges()),
                       ],
+
                       SliverToBoxAdapter(child: SizedBox(height: 12.h)),
                       SliverToBoxAdapter(child: Statistics()),
                       SliverToBoxAdapter(child: SizedBox(height: 12.h)),
@@ -218,34 +244,37 @@ class _RatingPegesState extends State<RatingPeges> {
                   ),
                 ),
               ],
-            );}
+            );
+          }
         },
         listener: (context, state) {
-        if (state is DashboardLoding && state.filiallPagel.length>=2&&state.statsResponse!=null ) {
-          if (!isLoadingShown) {
-            isLoadingShown = true;
-            showDialog(
-              context: context,
-              barrierDismissible: false,
-              barrierColor: Colors.black54,
-              useRootNavigator: true,
-              builder: (_) => PopScope(
-                canPop: false,
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: myTheme.globalColor,
+          if (state is DashboardLoding &&
+              state.filiallPagel.length >= 2 &&
+              state.statsResponse != null) {
+            if (!isLoadingShown) {
+              isLoadingShown = true;
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                barrierColor: Colors.black54,
+                useRootNavigator: true,
+                builder: (_) => PopScope(
+                  canPop: false,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: myTheme.globalColor,
+                    ),
                   ),
                 ),
-              ),
-            ).then((_) => isLoadingShown = false);
+              ).then((_) => isLoadingShown = false);
+            }
+          } else {
+            if (isLoadingShown) {
+              Navigator.of(context, rootNavigator: true).pop();
+              isLoadingShown = false;
+            }
           }
-        } else {
-          if (isLoadingShown) {
-            Navigator.of(context, rootNavigator: true).pop();
-            isLoadingShown = false;
-          }
-        }
-      },
+        },
       ),
     );
   }

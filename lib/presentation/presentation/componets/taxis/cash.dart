@@ -177,7 +177,7 @@ class _CashState extends State<Cash> {
                     ).then((_) {
                       if (context.mounted) {
                         // 1. Profil balansini yangilash
-                        context.read<TasksCubit>().show(widget.id, 1);
+                        context.read<TasksCubit>().show(widget.id, 1,null);
                         // 2. Bosh sahifa ma'lumotlarini yangilash
                         context.read<HomleCubit>().historyHomePage(1);
                         // 3. Cubit state-dagi response-ni tozalash
@@ -191,7 +191,7 @@ class _CashState extends State<Cash> {
                       ).then((_) {
                         if (context.mounted) {
                           // 1. Profil balansini yangilash
-                          context.read<TasksCubit>().show(widget.id, 1);
+                          context.read<TasksCubit>().show(widget.id, 1,null);
                           // 2. Bosh sahifa ma'lumotlarini yangilash
                           context.read<HomleCubit>().historyHomePage(1);
                           // 3. Cubit state-dagi response-ni tozalash

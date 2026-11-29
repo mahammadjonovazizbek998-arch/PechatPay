@@ -1,8 +1,9 @@
-
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:http/http.dart' as http;
 import 'package:pechat_pay/data/contact/contact.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../logon/login/login_cubit.dart';
 import '../dashboar_model/all_dashboar_model.dart';
+import '../driver_model/debt_history_response.dart';
+import '../driver_model/debts_model.dart';
+import '../driver_model/debts_pay_model.dart';
 import '../driver_model/driver_noactive_model.dart';
 import '../driver_model/history_home_page.dart';
 import '../driver_model/pechat.dart';
@@ -117,12 +121,13 @@ class AuthRepository {
 
     return '+$code $op $p1 $p2 $p3';
   }
+
   /// pechatTrend dagi pik elementning indexini list ko'rinishida qaytaradi.
   /// Natija doim bitta element yoki bo'sh list.
   static List<int> findPeakIndexes(
-      List<PechatTrendItem> pechat,
-      List<PaymentTrendItem> payment,
-      ) {
+    List<PechatTrendItem> pechat,
+    List<PaymentTrendItem> payment,
+  ) {
     if (pechat.isEmpty) return [];
 
     // 1) pechatTrend dagi eng katta summa
@@ -131,7 +136,7 @@ class AuthRepository {
     // 2) shu summaga teng bo'lgan indexlar (tartib bilan)
     final topIndexes = <int>[
       for (int i = 0; i < pechat.length; i++)
-        if (pechat[i].summa == maxSumma) i
+        if (pechat[i].summa == maxSumma) i,
     ];
 
     // Bitta bo'lsa, shuni qaytaramiz
@@ -159,21 +164,24 @@ class AuthRepository {
 
     return [bestIndex];
   }
+
   /// paymentTrend dagi pik elementning indexini list ko'rinishida qaytaradi.
   /// Natija doim bitta element yoki bo'sh list.
   static List<int> findPaymentPeakIndexes(
-      List<PaymentTrendItem> payment,
-      List<PechatTrendItem> pechat,
-      ) {
+    List<PaymentTrendItem> payment,
+    List<PechatTrendItem> pechat,
+  ) {
     if (payment.isEmpty) return [];
 
     // 1) paymentTrend dagi eng katta summa
-    final maxSumma = payment.map((e) => e.summa).reduce((a, b) => a > b ? a : b);
+    final maxSumma = payment
+        .map((e) => e.summa)
+        .reduce((a, b) => a > b ? a : b);
 
     // 2) shu summaga teng bo'lgan indexlar (tartib bilan)
     final topIndexes = <int>[
       for (int i = 0; i < payment.length; i++)
-        if (payment[i].summa == maxSumma) i
+        if (payment[i].summa == maxSumma) i,
     ];
 
     // Bitta bo'lsa, shuni qaytaramiz
@@ -201,6 +209,7 @@ class AuthRepository {
 
     return [bestIndex];
   }
+
   static String formatUzbekCarNumber(String input) {
     final op = input.substring(2, 3);
     final p1 = input.substring(3, 6);
@@ -383,18 +392,18 @@ class AuthRepository {
   }
 
   Future<dynamic> meUpdate(
-      String name,
-      String phone,
-      String currentPassword,
-      String password,
-      String passwordConfirmation,
-      String stampPrice,
-      String stampPauseHurs,
-      String shift1Start,
-      String shift1End,
-      String shift2Start,
-      String shift2End,
-      ) async {
+    String name,
+    String phone,
+    String currentPassword,
+    String password,
+    String passwordConfirmation,
+    String stampPrice,
+    String stampPauseHurs,
+    String shift1Start,
+    String shift1End,
+    String shift2Start,
+    String shift2End,
+  ) async {
     try {
       final response = await _apiService.meUpdate(
         name,
@@ -439,8 +448,8 @@ class AuthRepository {
         final List<TokenModelApiUserModel> list = rawList
             .map(
               (item) =>
-              TokenModelApiUserModel.formJson(item as Map<String, dynamic>),
-        )
+                  TokenModelApiUserModel.formJson(item as Map<String, dynamic>),
+            )
             .toList();
         return list;
       });
@@ -450,9 +459,9 @@ class AuthRepository {
   }
 
   Future<dynamic> httpResponse<T>(
-      http.Response response,
-      T Function(Map<String, dynamic> data) fromJson,
-      ) async {
+    http.Response response,
+    T Function(Map<String, dynamic> data) fromJson,
+  ) async {
     Map<String, dynamic> data = {};
     if (response.body.isNotEmpty) {
       try {
@@ -508,19 +517,19 @@ class AuthRepository {
   }
 
   Future<dynamic> filiallUpdate(
-      String name,
-      String phone,
-      String? currentPassword,
-      String password,
-      String passwordConfirmation,
-      String stampPrice,
-      String stampPauseHurs,
-      String shift1Start,
-      String shift1End,
-      String shift2Start,
-      String shift2End,
-      int? id,
-      ) async {
+    String name,
+    String phone,
+    String? currentPassword,
+    String password,
+    String passwordConfirmation,
+    String stampPrice,
+    String stampPauseHurs,
+    String shift1Start,
+    String shift1End,
+    String shift2Start,
+    String shift2End,
+    int? id,
+  ) async {
     try {
       final response = await _apiService.filiallUpdate(
         name,
@@ -603,13 +612,28 @@ class AuthRepository {
           pechatSumma: model.pechatSumma,
           driver: model.driver,
           unpaidPechat: model.unpaidPechat,
+          debt: model.debt,
         );
       });
     } catch (e) {
       return TokenErorrModel(message: e.toString(), data: null);
     }
   }
-
+  Future<dynamic> qrShow(int id,String carNumber) async {
+    try {
+      final response = await _apiService.qrShow(id,carNumber);
+      return httpResponse(response, (data) {
+        final model = DriverDetailData.fromJson(data["data"]);
+        return DriverDetailData(
+          pechatSumma: model.pechatSumma,
+          driver: model.driver,
+          unpaidPechat: model.unpaidPechat,debt: model.debt
+        );
+      });
+    } catch (e) {
+      return TokenErorrModel(message: e.toString(), data: null);
+    }
+  }
   Future<dynamic> showHistory(int id, int page) async {
     try {
       final response = await _apiService.showHistory(id, page);
@@ -621,10 +645,20 @@ class AuthRepository {
       return TokenErorrModel(message: e.toString(), data: null);
     }
   }
-
-  Future<dynamic> pechat(int id, String type) async {
+  Future<dynamic> debtsShowHistory(int id, int page) async {
     try {
-      final response = await _apiService.pechat(type, id);
+      final response = await _apiService.debtsShowHistory(id, page);
+      return httpResponse(response, (data) {
+        final model = DebtHistoryResponse.fromJson(data);
+        return DebtHistoryResponse(data: model.data, meta: model.meta, message: model.message);
+      });
+    } catch (e) {
+      return TokenErorrModel(message: e.toString(), data: null);
+    }
+  }
+  Future<dynamic> pechat(int id, String type,String? carNumber) async {
+    try {
+      final response = await _apiService.pechat(type, id,carNumber);
       return httpResponse(response, (data) {
         final model = PechatCreateResponse.fromJson(data);
         return PechatCreateResponse(message: model.message, data: model.data);
@@ -645,13 +679,35 @@ class AuthRepository {
       return TokenErorrModel(message: e.toString(), data: null);
     }
   }
+  Future<dynamic> debts(int id, int amount,String? note) async {
+    try {
+      final response = await _apiService.debts(id, amount,note);
+      return httpResponse(response, (data) {
+        final model = DebtCreateResponse.fromJson(data);
+        return DebtCreateResponse(message: model.message, data: model.data);
+      });
+    } catch (e) {
+      return TokenErorrModel(message: e.toString(), data: null);
+    }
+  }
 
+  Future<dynamic> debtsPay(int id, int amount) async {
+    try {
+      final response = await _apiService.debtsPay(id, amount);
+      return httpResponse(response, (data) {
+        final model = DebtPayResponse.fromJson(data);
+        return DebtPayResponse(message: model.message, data: model.data);
+      });
+    } catch (e) {
+      return TokenErorrModel(message: e.toString(), data: null);
+    }
+  }
   Future<dynamic> driversPage(
-      String? search,
-      String sort,
-      List<String> filters,
-      int page,
-      ) async {
+    String? search,
+    String sort,
+    List<String> filters,
+    int page,
+  ) async {
     try {
       final response = await _apiService.driverPage(
         search,
@@ -668,17 +724,56 @@ class AuthRepository {
     }
   }
 
+  Future<File> compressImage(File file, {int maxBytes = 512 * 1024}) async {
+    // Allaqachon kichik bo'lsa, tegmaymiz
+    if (await file.length() <= maxBytes) return file;
+
+    const steps = [
+      (size: 1280, quality: 85),
+      (size: 1024, quality: 75),
+      (size: 800, quality: 65),
+      (size: 640, quality: 55),
+      (size: 512, quality: 45),
+    ];
+
+    File? last;
+
+    for (final step in steps) {
+      final target =
+          '${Directory.systemTemp.path}/driver_${DateTime.now().microsecondsSinceEpoch}.jpg';
+
+      final XFile? out = await FlutterImageCompress.compressAndGetFile(
+        file.absolute.path,
+        target,
+        quality: step.quality,
+        minWidth: step.size,
+        minHeight: step.size,
+        format: CompressFormat.jpeg,
+      );
+
+      if (out == null) continue;
+
+      last = File(out.path);
+      if (await last.length() <= maxBytes) return last;
+    }
+
+    // Eng kichik variant ham 512 KB dan oshsa, shuni qaytaramiz
+    return last ?? file;
+  }
+
   Future<dynamic> createUpdateDriver(
-      String name,
-      String phone,
-      String carNumer,
-      int? id,
-      ) async {
+    String name,
+    String phone,
+    String carNumer,
+    File? image,
+    int? id,
+  ) async {
     try {
       final response = await _apiService.createUpdateDriver(
         name,
         await phoneData(phone),
         carNumer,
+        image != null ? await compressImage(image, maxBytes: 512 * 1024) : null,
         id,
       );
       return httpResponse(response, (data) {
@@ -700,14 +795,14 @@ class AuthRepository {
   }
 
   Future<dynamic> dashboard(
-      int? id,
-      String type,
-      String? data,
-      String? weekStart,
-      String? weekEnd,
-      String? month,
-      String? year,
-      ) async {
+    int? id,
+    String type,
+    String? data,
+    String? weekStart,
+    String? weekEnd,
+    String? month,
+    String? year,
+  ) async {
     try {
       final response = await _apiService.dashboard(
         id,
@@ -726,22 +821,25 @@ class AuthRepository {
       return TokenErorrModel(message: e.toString(), data: null);
     }
   }
-  Future<dynamic>contact()async{
-    try{
-   final response=await _apiService.contact();
-   return httpResponse(response, (data) {
-     final model = ContactModel.fromJson(data);
-     return ContactModel(message:model.message , data: model.data);
-   });
-    }catch(e){
+
+  Future<dynamic> contact() async {
+    try {
+      final response = await _apiService.contact();
+      return httpResponse(response, (data) {
+        final model = ContactModel.fromJson(data);
+        return ContactModel(message: model.message, data: model.data);
+      });
+    } catch (e) {
       return TokenErorrModel(message: e.toString(), data: null);
     }
   }
+
   Future<void> openLink(String url) async {
     final uri = Uri.parse(url);
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) debugPrint('Ochib bo‘lmadi: $url');
   }
+
   Future<void> sendEmail({
     required String to,
     String? subject,
@@ -759,4 +857,9 @@ class AuthRepository {
     final ok = await launchUrl(uri);
     if (!ok) debugPrint('Email ilovasi topilmadi');
   }
+
+  Future<File?> image(String avatarUrl) {
+    return _apiService.downloadImage(avatarUrl);
+  }
+
 }

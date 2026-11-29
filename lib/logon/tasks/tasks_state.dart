@@ -13,7 +13,10 @@ sealed class TasksState {
   final bool type;
   final List<ChipModel> chip;
   final DriverNoactiveResponse? driversPage;
-
+  final File? image;
+  final bool debt;
+  final DebtHistoryResponse? debtHistoryResponse;
+  final bool isDebt;
 
   const TasksState({
     required this.value,
@@ -27,6 +30,10 @@ sealed class TasksState {
     required this.type,
     required this.chip,
     required this.driversPage,
+    required this.image,
+    required this.debt,
+    required this.debtHistoryResponse,
+    required this.isDebt,
   });
 }
 
@@ -43,6 +50,10 @@ final class TasksInitial extends TasksState {
     required super.type,
     required super.chip,
     required super.driversPage,
+    required super.image,
+    required super.debt,
+    required super.debtHistoryResponse,
+    required super.isDebt,
   });
 }
 
@@ -59,6 +70,10 @@ final class TasksFinish extends TasksState {
     required super.type,
     required super.chip,
     required super.driversPage,
+    required super.image,
+    required super.debt,
+    required super.debtHistoryResponse,
+    required super.isDebt,
   });
 }
 
@@ -75,6 +90,10 @@ final class TasksLoding extends TasksState {
     required super.type,
     required super.chip,
     required super.driversPage,
+    required super.image,
+    required super.debt,
+    required super.debtHistoryResponse,
+    required super.isDebt,
   });
 }
 
@@ -94,5 +113,29 @@ final class TasksError extends TasksState {
     required super.chip,
     required super.driversPage,
     required this.tokenErorrModel,
+    required super.image,
+    required super.debt,
+    required super.debtHistoryResponse,
+    required super.isDebt,
+  });
+}
+
+final class TasksLightLoad extends TasksState {
+  const TasksLightLoad({
+    required super.value,
+    required super.hidingData,
+    required super.rapidOperations,
+    required super.number,
+    required super.selectedIndex,
+    required super.driverDetailData,
+    required super.driverHistoryResponse,
+    required super.unpaidPechatsSum,
+    required super.type,
+    required super.chip,
+    required super.driversPage,
+    required super.image,
+    required super.debt,
+    required super.debtHistoryResponse,
+    required super.isDebt,
   });
 }

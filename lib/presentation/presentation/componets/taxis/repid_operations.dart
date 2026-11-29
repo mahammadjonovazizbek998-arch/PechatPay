@@ -38,6 +38,8 @@ class _RepidoperationsState extends State<Repidoperations> {
                 tasksState.rapidOperations,
                 tasksState.selectedIndex,
                 true,
+                tasksState.debt,
+                tasksState.isDebt
               ),
               child: Container(
                 decoration: AppTextFormStyle.container(
@@ -105,6 +107,8 @@ class _RepidoperationsState extends State<Repidoperations> {
                 tasksState.rapidOperations,
                 tasksState.selectedIndex,
                 false,
+                tasksState.debt,
+                tasksState.isDebt
               ),
               child: Container(
                 decoration: AppTextFormStyle.container(
@@ -187,7 +191,7 @@ class _RepidoperationsState extends State<Repidoperations> {
                       ).then((_) {
                         if (context.mounted) {
                           // 1. Profil balansini yangilash
-                          context.read<TasksCubit>().show(widget.id, 1);
+                          context.read<TasksCubit>().show(widget.id, 1,null);
                           // 2. Bosh sahifa ma'lumotlarini yangilash
                           context.read<HomleCubit>().historyHomePage(1);
                           // 3. Cubit state-dagi response-ni tozalash
@@ -202,7 +206,7 @@ class _RepidoperationsState extends State<Repidoperations> {
                       ).then((_) {
                         if (context.mounted) {
                           // 1. Profil balansini yangilash
-                          context.read<TasksCubit>().show(widget.id, 1);
+                          context.read<TasksCubit>().show(widget.id, 1,null);
                           // 2. Bosh sahifa ma'lumotlarini yangilash
                           context.read<HomleCubit>().historyHomePage(1);
                           // 3. Cubit state-dagi response-ni tozalash
@@ -228,7 +232,7 @@ class _RepidoperationsState extends State<Repidoperations> {
                       });
                       context.read<HomleCubit>().pechat(
                         widget.id,
-                        tasksState.type ? "nasiya" : "naqt",
+                        tasksState.type ? "nasiya" : "naqt",null
                       );
                     },
                     child: Row(

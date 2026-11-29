@@ -5,7 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 class ListTileWidget extends StatefulWidget {
   final ContainerWidget? leading;
   Icon? icon;
-  final Text selected;
+  final Widget selected;
   final Text? unselected;
   VoidCallback? onTap;
   String? assets;
@@ -126,16 +126,17 @@ class ContainerWidget extends StatelessWidget {
 }
 class ListTileWidget2 extends StatefulWidget {
   final Text title;
-  final Widget subtitle;
+  final Widget? subtitle;
   final ContainerWidget? leading;
   final Widget? trailing;
-
+final bool? padding;
   const ListTileWidget2({
     super.key,
     required this.title,
     required this.subtitle,
     required this.leading,
     this.trailing,
+    this.padding
   });
 
   @override
@@ -146,7 +147,7 @@ class _ListTileWidget2State extends State<ListTileWidget2> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
+      padding:widget.padding==null? EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h):.only(),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -161,7 +162,7 @@ class _ListTileWidget2State extends State<ListTileWidget2> {
               children: [
                 widget.title,
                 SizedBox(height: 2.h),
-                widget.subtitle,
+                widget.subtitle?? const SizedBox.shrink(),
               ],
             ),
           ),

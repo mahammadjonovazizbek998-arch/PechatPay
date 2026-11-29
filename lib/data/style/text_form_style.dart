@@ -145,7 +145,7 @@ class AppTextFormStyle {
         borderRadius: BorderRadius.circular(15.r),
         side: button
             ? BorderSide(color: Colors.transparent, width: 0)
-            : BorderSide(color: foreground.withValues(alpha: 0.1), width: 1.w),
+            : BorderSide(color: foreground.withValues(alpha: 0.2), width: 1.w),
       ),
     );
   }

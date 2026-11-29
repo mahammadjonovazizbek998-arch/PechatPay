@@ -101,12 +101,15 @@ class _MyAppState extends State<MyApp> {
 
                 return MediaQuery(
                   data: mq.copyWith(
-                    textScaler: mq.textScaler.clamp(
-                      minScaleFactor: 0.9,
-                      maxScaleFactor: 1.1,
-                    ),
+                    textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.1),
                   ),
-                  child: child!,
+                  child: Stack(
+                    children: [
+                      child!,
+                      if (!_isConnectivity)
+                        const Positioned.fill(child: Network()),
+                    ],
+                  ),
                 );
               },
 

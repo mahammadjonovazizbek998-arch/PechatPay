@@ -25,6 +25,8 @@ class DriverNoactiveModel {
   final int paidPechatsCount;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  // ignore: non_constant_identifier_names
+  final String? avatarUrl;
 
   DriverNoactiveModel({
     required this.id,
@@ -37,6 +39,7 @@ class DriverNoactiveModel {
     required this.paidPechatsCount,
     required this.createdAt,
     required this.updatedAt,
+    required this.avatarUrl
   });
 
   factory DriverNoactiveModel.fromJson(Map<String, dynamic> json) {
@@ -45,6 +48,7 @@ class DriverNoactiveModel {
       name: json["name"] ?? "",
       phone: json["phone"] ?? "",
       carNumber: json["car_number"] ?? "",
+      avatarUrl: json["avatar_url"],
       unpaidPechatsCount: (json["unpaid_pechats_count"] ?? 0) as int,
       unpaidPechatsSum: (json["unpaid_pechats_sum"] ?? 0) as int,
       createdAt: json['created_at'] != null

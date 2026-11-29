@@ -386,7 +386,7 @@ class _TaxisWidgetState extends State<TaxisWidget> {
                                               widget.driverNoactiveModel == null
                                           ? widget.driver!.id
                                           : widget.driverNoactiveModel!.id,
-                                      "nasiya",
+                                      "nasiya",null
                                     );
                                   }
                                 },
@@ -441,7 +441,7 @@ class _TaxisWidgetState extends State<TaxisWidget> {
                               color: profileColors[colorIndex],
                               id: widget.driverNoactiveModel != null
                                   ? widget.driverNoactiveModel!.id
-                                  : widget.driver!.id,
+                                  : widget.driver!.id,carNumber: null,
                             ),
                           ),
                         );

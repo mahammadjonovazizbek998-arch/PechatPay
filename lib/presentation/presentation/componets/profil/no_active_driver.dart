@@ -118,7 +118,7 @@ class _IsPhoneNoActiveDriverState extends State<IsPhoneNoActiveDriver> {
   Future<void> _onLoading() async {
     final cubit = context.read<ProfilCubit>();
     final model = cubit.state.driverNoactiveModel;
-    final  state = cubit.state;
+    final state = cubit.state;
 
     if (model == null || model.meta.lastPage <= model.meta.currentPage) {
       _refreshController.loadNoData();
@@ -126,7 +126,7 @@ class _IsPhoneNoActiveDriverState extends State<IsPhoneNoActiveDriver> {
     }
 
     try {
-      await onTap(model.meta.currentPage + 1,state.day);
+      await onTap(model.meta.currentPage + 1, state.day);
 
       if (!mounted) return;
       _refreshController.loadComplete();
@@ -146,10 +146,30 @@ class _IsPhoneNoActiveDriverState extends State<IsPhoneNoActiveDriver> {
             child: CircularProgressIndicator(color: myTheme.globalColor),
           );
         }
-        else {
+      else  if (state is ProfilError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  state.tokenErorrModel.message,
+                  style: AppTextStyles.style12,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 10.h),
+                ElevatedButton(
+                  onPressed: () {
+                    context.read<ProfilCubit>().noActiveDriver(7, 1);
+                  },
+                  child: const Text("Qayta urinish"),
+                ),
+              ],
+            ),
+          );
+        } else {
           return AppSmartRefresher(
             onLoading: () => _onLoading(),
-            onRefresh: ()=>_onRefresh(),
+            onRefresh: () => _onRefresh(),
             controller: _refreshController,
             child: CustomScrollView(
               slivers: [
@@ -194,7 +214,7 @@ class _IsPhoneNoActiveDriverState extends State<IsPhoneNoActiveDriver> {
                             ),
                             NoActiveDriverFilterButton(
                               onFilterSelected: (value) {
-                                onTap(1,value);
+                                onTap(1, value);
                               },
                             ),
                           ],
@@ -269,7 +289,7 @@ class _IsSmallTabletNoActiveDriverState
   Future<void> _onLoading() async {
     final cubit = context.read<ProfilCubit>();
     final model = cubit.state.driverNoactiveModel;
-    final  state = cubit.state;
+    final state = cubit.state;
 
     if (model == null || model.meta.lastPage <= model.meta.currentPage) {
       _refreshController.loadNoData();
@@ -277,7 +297,7 @@ class _IsSmallTabletNoActiveDriverState
     }
 
     try {
-      await onTap(model.meta.currentPage + 1,state.day);
+      await onTap(model.meta.currentPage + 1, state.day);
 
       if (!mounted) return;
       _refreshController.loadComplete();
@@ -296,10 +316,30 @@ class _IsSmallTabletNoActiveDriverState
           return Center(
             child: CircularProgressIndicator(color: myTheme.globalColor),
           );
+        }   else  if (state is ProfilError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  state.tokenErorrModel.message,
+                  style: AppTextStyles.style12,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 10.h),
+                ElevatedButton(
+                  onPressed: () {
+                    context.read<ProfilCubit>().noActiveDriver(7, 1);
+                  },
+                  child: const Text("Qayta urinish"),
+                ),
+              ],
+            ),
+          );
         } else {
           return AppSmartRefresher(
             onLoading: () => _onLoading(),
-            onRefresh: ()=>_onRefresh(),
+            onRefresh: () => _onRefresh(),
             controller: _refreshController,
             child: CustomScrollView(
               slivers: [
@@ -344,28 +384,31 @@ class _IsSmallTabletNoActiveDriverState
                             ),
                             NoActiveDriverFilterButton(
                               onFilterSelected: (value) {
-                                onTap(1,value);
+                                onTap(1, value);
                               },
                             ),
                           ],
                         ),
                       ),
                       SliverToBoxAdapter(child: SizedBox(height: 10.h)),
-                      SliverPadding(padding: .symmetric(horizontal: 14.h),sliver: SliverList.separated(
-                        itemCount: state.driverNoactiveModel != null
-                            ? state.driverNoactiveModel!.data.length
-                            : 0,
-                        itemBuilder: (context, index) {
-                          return TaxisWidget(
-                            phone: true,
-                            driverNoactiveModel:
-                            state.driverNoactiveModel!.data[index],
-                          );
-                        },
-                        separatorBuilder: (context, index) {
-                          return SizedBox(height: 20.h);
-                        },
-                      ),)
+                      SliverPadding(
+                        padding: .symmetric(horizontal: 14.h),
+                        sliver: SliverList.separated(
+                          itemCount: state.driverNoactiveModel != null
+                              ? state.driverNoactiveModel!.data.length
+                              : 0,
+                          itemBuilder: (context, index) {
+                            return TaxisWidget(
+                              phone: true,
+                              driverNoactiveModel:
+                                  state.driverNoactiveModel!.data[index],
+                            );
+                          },
+                          separatorBuilder: (context, index) {
+                            return SizedBox(height: 20.h);
+                          },
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -417,7 +460,7 @@ class _IsTabletNoActiveDriverState extends State<IsTabletNoActiveDriver> {
   Future<void> _onLoading() async {
     final cubit = context.read<ProfilCubit>();
     final model = cubit.state.driverNoactiveModel;
-    final  state = cubit.state;
+    final state = cubit.state;
 
     if (model == null || model.meta.lastPage <= model.meta.currentPage) {
       _refreshController.loadNoData();
@@ -425,7 +468,7 @@ class _IsTabletNoActiveDriverState extends State<IsTabletNoActiveDriver> {
     }
 
     try {
-      await onTap(model.meta.currentPage + 1,state.day);
+      await onTap(model.meta.currentPage + 1, state.day);
 
       if (!mounted) return;
       _refreshController.loadComplete();
@@ -447,7 +490,7 @@ class _IsTabletNoActiveDriverState extends State<IsTabletNoActiveDriver> {
         } else {
           return AppSmartRefresher(
             onLoading: () => _onLoading(),
-            onRefresh: ()=>_onRefresh(),
+            onRefresh: () => _onRefresh(),
             controller: _refreshController,
             child: CustomScrollView(
               slivers: [
@@ -492,28 +535,31 @@ class _IsTabletNoActiveDriverState extends State<IsTabletNoActiveDriver> {
                             ),
                             NoActiveDriverFilterButton(
                               onFilterSelected: (value) {
-                                onTap(1,value);
+                                onTap(1, value);
                               },
                             ),
                           ],
                         ),
                       ),
                       SliverToBoxAdapter(child: SizedBox(height: 10.h)),
-                     SliverGrid.builder( gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                         crossAxisCount: 2,
-                         mainAxisSpacing: 10.h,
-                         crossAxisSpacing: 10.w,
-                         childAspectRatio: 1.85
-                     ), itemCount: state.driverNoactiveModel != null
-                         ? state.driverNoactiveModel!.data.length
-                         : 0,
-                       itemBuilder: (context, index) {
-                         return TaxisWidget(
-                           phone: true,
-                           driverNoactiveModel:
-                           state.driverNoactiveModel!.data[index],
-                         );
-                       },)
+                      SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 10.h,
+                          crossAxisSpacing: 10.w,
+                          childAspectRatio: 1.85,
+                        ),
+                        itemCount: state.driverNoactiveModel != null
+                            ? state.driverNoactiveModel!.data.length
+                            : 0,
+                        itemBuilder: (context, index) {
+                          return TaxisWidget(
+                            phone: true,
+                            driverNoactiveModel:
+                                state.driverNoactiveModel!.data[index],
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),

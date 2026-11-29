@@ -322,6 +322,7 @@ class _HistoryOfOperationsState extends State<HistoryOfOperations> {
               //         ),
               //       )
               //     : SizedBox(),
+              SizedBox(height: 10.h),
               Padding(
                 padding: .symmetric(horizontal: 14.w),
                 child: SizedBox(
@@ -343,7 +344,8 @@ class _HistoryOfOperationsState extends State<HistoryOfOperations> {
                         state.hidingData,
                         state.rapidOperations,
                         null,
-                          state.type
+                          state.type,state.debt,
+                        state.isDebt
                       );
                     },
                     child: Row(

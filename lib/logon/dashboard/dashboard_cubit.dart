@@ -127,8 +127,7 @@ class DashboardCubit extends Cubit<DashboardState> {
       authRepository.dashboard(
         sl<LoginCubit>().state.token!.id,
         "day",
-        "2026-09-04",
-        //"${state.selectedDate.year}-${state.selectedDate.month}-${state.selectedDate.day}",
+        "${state.selectedDate.year}-${state.selectedDate.month}-${state.selectedDate.day}",
         null,
         null,
         null,
@@ -207,10 +206,14 @@ class DashboardCubit extends Cubit<DashboardState> {
 
     // Biznes kun 03:00 da boshlanadi, shuning uchun 00:00-03:00 da
     // "bugun" hali kechagi kun hisoblanadi.
-    final n = DateTime.now().subtract(const Duration(hours: 3));
-    final today = DateTime(n.year, n.month, n.day);
-    final i = state.selectedIndex;
+    // Foydalanuvchi tanlagan sanani hisobga olish
+    final today = DateTime(
+      state.selectedDate.year,
+      state.selectedDate.month,
+      state.selectedDate.day,
+    );
 
+    final i = state.selectedIndex;
     String two(int v) => v.toString().padLeft(2, '0');
     String fmt(DateTime d) => "${d.year}-${two(d.month)}-${two(d.day)}";
 

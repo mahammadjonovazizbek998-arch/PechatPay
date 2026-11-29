@@ -158,10 +158,16 @@ class _isPhineTasksWidgetState extends State<isPhineTasksWidget> {
                             key: formKey,
                             child: Row(
                               children: [
-                                SizedBox(
-                                  height: 44.h,
-                                  width: 260.w,
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: 44.h,
+
+                                    maxHeight: 50.h,
+                                  ),
                                   child: TextFormField(
+                                    readOnly: true,
+                                    showCursor: false,
+                                    enableInteractiveSelection: false,
                                     controller: _searchController,
                                     decoration: AppTextFormStyle.sorchText(
                                       color: myTheme.text.withValues(
@@ -306,7 +312,8 @@ class _isPhineTasksWidgetState extends State<isPhineTasksWidget> {
                                         state.hidingData,
                                         state.rapidOperations,
                                         state.selectedIndex,
-                                        state.type,
+                                        state.type,state.debt,
+                                          state.isDebt
                                       );
                                       if (mounted) {
                                         await onTap(1);
@@ -333,6 +340,26 @@ class _isPhineTasksWidgetState extends State<isPhineTasksWidget> {
                         ),
                       ],
                     ),
+                  ),
+                ],
+              ),
+            );
+          }else if(state is TasksError){
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    state.tokenErorrModel.message,
+                    style: AppTextStyles.style12,
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 10.h),
+                  ElevatedButton(
+                    onPressed: () {
+                      context.read<TasksCubit>().driversPage(null, 1);
+                    },
+                    child: const Text("Qayta urinish"),
                   ),
                 ],
               ),
@@ -458,7 +485,7 @@ class _isSmallTabletTasksWidgetState extends State<isSmallTabletTasksWidget> {
               child: CustomScrollView(
                 slivers: [
                   SliverPadding(
-                    padding: .symmetric(horizontal: 14.w),
+                    padding: .symmetric(horizontal: 14.w,vertical: 14.h),
                     sliver: SliverMainAxisGroup(
                       slivers: [
                         SliverToBoxAdapter(
@@ -466,57 +493,68 @@ class _isSmallTabletTasksWidgetState extends State<isSmallTabletTasksWidget> {
                             key: formKey,
                             child: Row(
                               children: [
-                                SizedBox(
-                                  height: 44.h,
-                                  width: 260.w,
-                                  child: TextFormField(
-                                    controller: _searchController,
-                                    decoration: AppTextFormStyle.sorchText(
-                                      color: myTheme.text.withValues(
-                                        alpha: 0.9,
-                                      ),
-                                      text: "Ism, telefon yoki avtoraqam...",
-                                      icon: Icon(Icons.search, size: 19.w),
+                                Flexible(
+                                  flex: 13,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: 44.h,
+
+                                      maxHeight: 50.h,
                                     ),
-                                    onFieldSubmitted: (value) {
-                                      FocusManager.instance.primaryFocus
-                                          ?.unfocus();
-                                      onTap(1);
-                                    },
+                                    child:  TextFormField(
+                                      controller: _searchController,
+                                      decoration: AppTextFormStyle.sorchText(
+                                        color: myTheme.text.withValues(
+                                          alpha: 0.9,
+                                        ),
+                                        text: "Ism, telefon yoki avtoraqam...",
+                                        icon: Icon(Icons.search, size: 19.w),
+                                      ),
+                                      onFieldSubmitted: (value) {
+                                        FocusManager.instance.primaryFocus
+                                            ?.unfocus();
+                                        onTap(1);
+                                      },
+                                    ),
                                   ),
                                 ),
                                 SizedBox(width: 8.w),
-                                SizedBox(
-                                  height: 44.h,
-                                  child: ElevatedButton(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => DriverAddEdit(),
-                                        ),
-                                      );
-                                    },
-                                    style: AppTextFormStyle.buttonStyleBorder(
-                                      background: myTheme.globalColor,
-                                      foreground: myTheme.textColor,
-                                      padding: true,
-                                    ).copyWith(),
-                                    child: Row(
-                                      mainAxisSize: .min,
-                                      children: [
-                                        Icon(Icons.add, size: 14.w),
-                                        SizedBox(width: 4.w),
-                                        Text(
-                                          "Qo'shish",
-                                          style: AppTextStyles.style12.copyWith(
-                                            fontWeight: .bold,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                      Flexible(
+                        flex: 2,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: 44.h,
+
+                            maxHeight: 50.h,
+                          ),
+                          child:ElevatedButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => DriverAddEdit(),
+                                ),
+                              );
+                            },
+                            style: AppTextFormStyle.buttonStyleBorder(
+                              background: myTheme.globalColor,
+                              foreground: myTheme.textColor,
+                              padding: true,
+                            ).copyWith(),
+                            child: Row(
+                              mainAxisSize: .min,
+                              children: [
+                                Icon(Icons.add, size: 14.w),
+                                SizedBox(width: 4.w),
+                                Text(
+                                  "Qo'shish",
+                                  style: AppTextStyles.style12.copyWith(
+                                    fontWeight: .bold,
                                   ),
                                 ),
+                              ],
+                            ),
+                          ),))
                               ],
                             ),
                           ),
@@ -615,6 +653,8 @@ class _isSmallTabletTasksWidgetState extends State<isSmallTabletTasksWidget> {
                                         state.rapidOperations,
                                         state.selectedIndex,
                                         state.type,
+                                        state.debt,
+                                          state.isDebt
                                       );
                                       if (mounted) {
                                         await onTap(1);
@@ -643,6 +683,26 @@ class _isSmallTabletTasksWidgetState extends State<isSmallTabletTasksWidget> {
                           ),
                       ],
                     ),
+                  ),
+                ],
+              ),
+            );
+          }else if(state is TasksError){
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    state.tokenErorrModel.message,
+                    style: AppTextStyles.style12,
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 10.h),
+                  ElevatedButton(
+                    onPressed: () {
+                      context.read<TasksCubit>().driversPage(null, 1);
+                    },
+                    child: const Text("Qayta urinish"),
                   ),
                 ],
               ),
@@ -776,10 +836,9 @@ class _isTabletTasksWidgetState extends State<isTabletTasksWidget> {
                             child: Row(
                               children: [
                                 Flexible(
+                                  flex: 13,
                                   child: Container(
                                     constraints: BoxConstraints(
-                                      minWidth: 200.w,
-                                      maxWidth: 400.w,
                                       minHeight: 44.h,
                                       maxHeight: 60.h,
                                     ),
@@ -801,37 +860,45 @@ class _isTabletTasksWidgetState extends State<isTabletTasksWidget> {
                                   ),
                                 ),
                                 SizedBox(width: 8.w),
-                                SizedBox(
-                                  height: 44.h,
-                                  child: ElevatedButton(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => DriverAddEdit(),
+
+                               Flexible(flex: 2,
+                                 child:  ConstrainedBox(
+                                   constraints:  BoxConstraints(
+                                     minHeight: 44.h,
+
+                                     maxHeight: 50.h,
+                                   ),
+                                   child: ElevatedButton(
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => DriverAddEdit(),
+                                            ),
+                                          );
+                                        },
+                                        style: AppTextFormStyle.buttonStyleBorder(
+                                          background: myTheme.globalColor,
+                                          foreground: myTheme.textColor,
+                                          padding: true,
+                                        ).copyWith(),
+                                        child: Row(
+                                          mainAxisSize: .min,
+                                          children: [
+                                            Icon(Icons.add, size: 14.w),
+                                            SizedBox(width: 4.w),
+                                            Text(
+                                              "Qo'shish",
+                                              style: AppTextStyles.style12.copyWith(
+                                                fontWeight: .bold,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      );
-                                    },
-                                    style: AppTextFormStyle.buttonStyleBorder(
-                                      background: myTheme.globalColor,
-                                      foreground: myTheme.textColor,
-                                      padding: true,
-                                    ).copyWith(),
-                                    child: Row(
-                                      mainAxisSize: .min,
-                                      children: [
-                                        Icon(Icons.add, size: 14.w),
-                                        SizedBox(width: 4.w),
-                                        Text(
-                                          "Qo'shish",
-                                          style: AppTextStyles.style12.copyWith(
-                                            fontWeight: .bold,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+                                      ),
+                                 ),
+                               ),
+
                               ],
                             ),
                           ),
@@ -930,6 +997,8 @@ class _isTabletTasksWidgetState extends State<isTabletTasksWidget> {
                                         state.rapidOperations,
                                         state.selectedIndex,
                                         state.type,
+                                        state.debt,
+                                          state.isDebt
                                       );
                                       if (mounted) {
                                         await onTap(1);
@@ -959,6 +1028,26 @@ class _isTabletTasksWidgetState extends State<isTabletTasksWidget> {
                           ),
                       ],
                     ),
+                  ),
+                ],
+              ),
+            );
+          }else if(state is TasksError){
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    state.tokenErorrModel.message,
+                    style: AppTextStyles.style12,
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 10.h),
+                  ElevatedButton(
+                    onPressed: () {
+                      context.read<TasksCubit>().driversPage(null, 1);
+                    },
+                    child: const Text("Qayta urinish"),
                   ),
                 ],
               ),

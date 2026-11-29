@@ -91,6 +91,26 @@ class _IsPhoneBranchPegesState extends State<IsPhoneBranchPeges> {
           return Center(
             child: CircularProgressIndicator(color: myTheme.globalColor),
           );
+        }if (state is ProfilError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  state.tokenErorrModel.message,
+                  style: AppTextStyles.style12,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 10.h),
+                ElevatedButton(
+                  onPressed: () {
+                    context.read<ProfilCubit>().filiallPage();
+                  },
+                  child: const Text("Qayta urinish"),
+                ),
+              ],
+            ),
+          );
         } else {
           return BlocBuilder<LoginCubit, LoginState>(
             builder: (context, holat) {
@@ -199,7 +219,27 @@ class _IsSmallTabletBranchPegesState extends State<IsSmallTabletBranchPeges> {
           return Center(
             child: CircularProgressIndicator(color: myTheme.globalColor),
           );
-        } else {
+        }if (state is ProfilError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  state.tokenErorrModel.message,
+                  style: AppTextStyles.style12,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 10.h),
+                ElevatedButton(
+                  onPressed: () {
+                    context.read<ProfilCubit>().filiallPage();
+                  },
+                  child: const Text("Qayta urinish"),
+                ),
+              ],
+            ),
+          );
+        }  else {
           return BlocBuilder<LoginCubit, LoginState>(
             builder: (context, holat) {
               return CustomScrollView(
@@ -306,7 +346,27 @@ class _IsTabletBranchPegesState extends State<IsTabletBranchPeges> {
           return Center(
             child: CircularProgressIndicator(color: myTheme.globalColor),
           );
-        } else {
+        }if (state is ProfilError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  state.tokenErorrModel.message,
+                  style: AppTextStyles.style12,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 10.h),
+                ElevatedButton(
+                  onPressed: () {
+                    context.read<ProfilCubit>().filiallPage();
+                  },
+                  child: const Text("Qayta urinish"),
+                ),
+              ],
+            ),
+          );
+        }  else {
           return BlocBuilder<LoginCubit, LoginState>(
             builder: (context, holat) {
               return CustomScrollView(

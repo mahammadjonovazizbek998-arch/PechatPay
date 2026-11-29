@@ -19,6 +19,8 @@ import '../../logon/tasks/tasks_cubit.dart';
 
 import 'componets/dialog/logout_dialog.dart';
 
+import 'componets/dialog/rejection_stamp_dialog.dart';
+import 'componets/dialog/stamp_dialog.dart';
 import 'componets/qr_scanner_page.dart';
 import 'home_peges.dart';
 
@@ -42,7 +44,7 @@ class _HomePegesState extends State<MainHomePeges> {
   final List<Widget> _pages = [
     HomePeges(),
     TasksPeges(),
-    QrScannerPage(),
+    QrScannerPage(isTablet: false),
     RatingPeges(),
     ProfilePeges(),
   ];
@@ -56,11 +58,95 @@ class _HomePegesState extends State<MainHomePeges> {
           builder: (context, state) {
             return AdaptiveNavScaffold(
               currentIndex: state.currentIndex,
-              onTap: (index) {
-                context.read<BottomNavigationBarCubit>().onTap(
-                  index,
-                  state.appProfilPeges,
-                );
+              onTap: (index) async {
+                if (index == 2) {
+                  final String? code = await Navigator.of(context).push<String>(
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          const QrScannerPage(isTablet: true),
+                    ),
+                  );
+
+                  if (!context.mounted) return;
+
+                  // QR skaner yopilgach, Bosh sahifaga o'tamiz (0-indeks)
+                  context.read<BottomNavigationBarCubit>().onTap(
+                    0,
+                    state.appProfilPeges,
+                  );
+
+                  // QR kod o'qilgan bo'lsa:
+                  if (code != null && code.isNotEmpty) {
+                    try {
+                      final parts = code.split(",");
+                      final int id = int.parse(parts[0].split(":")[1].trim());
+                      final carNumber = parts[1].split(":")[1].trim();
+
+                      final homleCubit = context.read<HomleCubit>();
+
+                      // 1. So'rov bajarilguncha Loading
+                      showDialog(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (_) => const Center(child: CircularProgressIndicator()),
+                      );
+
+                      // 2. Serverga muhr so'rovi
+                      await homleCubit.pechat(id, "nasiya", carNumber);
+
+                      if (!context.mounted) return;
+
+                      // 3. Loading dialogini yopamiz
+                      Navigator.of(context, rootNavigator: true).pop();
+
+                      final homeState = homleCubit.state;
+
+                      // 4. Xato bo'lsa: dialog ochilmaydi, HomePeges o'zi error UI ni ko'rsatadi
+                      if (homeState is HomeError) return;
+
+                      // 5. Finish bo'lsa: dialog ochamiz
+                      if (homeState is HomleFinish && homeState.pechatCreateResponse != null) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!context.mounted) return;
+
+                          final pechatData = homeState.pechatCreateResponse?.data;
+
+                          if (pechatData != null && pechatData.isBlocked) {
+                            showDialog(
+                              context: context,
+                              builder: (_) => const RejectionStampDialog(),
+                              barrierDismissible: false,
+                            ).then((_) {
+                              if (context.mounted) {
+                                context.read<HomleCubit>().resetPechatResponse();
+                              }
+                            });
+                          } else if (pechatData != null) {
+                            showDialog(
+                              context: context,
+                              builder: (_) => StampDialog(
+                                response: homeState.pechatCreateResponse!,
+                                isActiv: false,
+                              ),
+                              barrierDismissible: false,
+                            ).then((_) {
+                              if (context.mounted) {
+                                context.read<HomleCubit>().resetPechatResponse();
+                              }
+                            });
+                          }
+                        });
+                      }
+                    } catch (e) {
+                      debugPrint("QR skanerlashda xatolik: $e");
+                    }
+                  }
+                } else {
+                  context.read<BottomNavigationBarCubit>().onTap(
+                    index,
+                    state.appProfilPeges,
+                  );
+                }
               },
               body: _pages[state.currentIndex],
             );
@@ -178,8 +264,9 @@ class _AdaptiveNavScaffoldState extends State<AdaptiveNavScaffold> {
           actions: [
             Container(
               padding: .symmetric(horizontal: 8.w, vertical: 10.h),
-              decoration: AppTextFormStyle.container(borderColor: myTheme.globalColor.withValues(alpha: 0.5),
-                color:myTheme.globalColor.withValues(alpha: 0.1),
+              decoration: AppTextFormStyle.container(
+                borderColor: myTheme.globalColor.withValues(alpha: 0.5),
+                color: myTheme.globalColor.withValues(alpha: 0.1),
               ),
               child: BlocBuilder<LoginCubit, LoginState>(
                 builder: (context, state) {
@@ -196,17 +283,17 @@ class _AdaptiveNavScaffoldState extends State<AdaptiveNavScaffold> {
             SizedBox(width: 10.w),
             InkWell(
               borderRadius: BorderRadius.circular(8.r),
-              onTap: () => widget.onTap(3),
+              onTap: () => widget.onTap(4),
               child: CircleAvatar(
                 radius: 20.r,
-                backgroundColor: widget.currentIndex == 3
+                backgroundColor: widget.currentIndex == 4
                     ? myTheme.globalColor
                     : Colors.transparent,
                 child: Image.asset(
-                  AdaptiveNavScaffold._items[3].$1,
-                  width: AdaptiveNavScaffold._items[3].$3,
-                  height: AdaptiveNavScaffold._items[3].$3,
-                  color: widget.currentIndex == 3
+                  AdaptiveNavScaffold._items[4].$1,
+                  width: AdaptiveNavScaffold._items[4].$3,
+                  height: AdaptiveNavScaffold._items[4].$3,
+                  color: widget.currentIndex == 4
                       ? myTheme.textColor
                       : myTheme.text,
                 ),
@@ -364,7 +451,7 @@ class _AdaptiveNavScaffoldState extends State<AdaptiveNavScaffold> {
           selectedLabelStyle: AppTextStyles.style12,
           unselectedLabelStyle: AppTextStyles.style12,
           items: [
-            for (int i = 0; i < AdaptiveNavScaffold._items.length ; i++)
+            for (int i = 0; i < AdaptiveNavScaffold._items.length; i++)
               BottomNavigationBarItem(
                 icon: Padding(
                   padding: EdgeInsets.only(bottom: 2.h, top: 10.h),
@@ -383,7 +470,7 @@ class _AdaptiveNavScaffoldState extends State<AdaptiveNavScaffold> {
         ),
       );
     } else {
-      return Scaffold(
+      return Scaffold(  resizeToAvoidBottomInset: false,
         appBar: AppBar(
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
@@ -472,17 +559,17 @@ class _AdaptiveNavScaffoldState extends State<AdaptiveNavScaffold> {
           actions: [
             InkWell(
               borderRadius: BorderRadius.circular(8.r),
-              onTap: () => widget.onTap(3),
+              onTap: () => widget.onTap(4),
               child: CircleAvatar(
                 radius: 18.r,
-                backgroundColor: widget.currentIndex == 3
+                backgroundColor: widget.currentIndex == 4
                     ? myTheme.globalColor
                     : Colors.transparent,
                 child: Image.asset(
-                  AdaptiveNavScaffold._items[3].$1,
-                  width: AdaptiveNavScaffold._items[3].$3,
-                  height: AdaptiveNavScaffold._items[3].$3,
-                  color: widget.currentIndex == 3
+                  AdaptiveNavScaffold._items[4].$1,
+                  width: AdaptiveNavScaffold._items[4].$3,
+                  height: AdaptiveNavScaffold._items[4].$3,
+                  color: widget.currentIndex == 4
                       ? myTheme.textColor
                       : myTheme.text,
                 ),

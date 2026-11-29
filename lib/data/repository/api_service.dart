@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
 import 'package:pechat_pay/logon/login/login_cubit.dart';
@@ -36,6 +38,65 @@ class ApiService {
     return headers;
   }
 
+  // Multipart (matn + fayl) so'rov, POST yoki PATCH uchun
+  Future<http.Response> _sendMultipart(
+    String method,
+    Uri uri, {
+    required Map<String, String> fields,
+    File? file,
+    String fileField = 'avatar',
+    bool withAuth = true,
+  }) async {
+    final stopwatch = Stopwatch()..start();
+    _logger.i(
+      "🌐 [$method MULTIPART] ${uri.toString()}\n"
+      "Fields: $fields\n"
+      "File: ${file?.path}",
+    );
+    try {
+      final headers = await _headers(withAuth: withAuth);
+      // Multipart o'zi boundary bilan Content-Type qo'yadi
+      headers.remove('Content-Type');
+
+      final request = http.MultipartRequest(method, uri)
+        ..headers.addAll(headers)
+        ..fields.addAll(fields);
+
+      if (file != null) {
+        request.files.add(
+          await http.MultipartFile.fromPath(fileField, file.path),
+        );
+      }
+
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 60),
+      );
+      final response = await http.Response.fromStream(streamed);
+      stopwatch.stop();
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        _logger.d(
+          "📥 [MULTIPART SUCCESS] ${uri.path}\n"
+          "Status: ${response.statusCode} | ⏱ Vaqt: ${stopwatch.elapsedMilliseconds}ms\n"
+          "Body: ${response.body}",
+        );
+      } else {
+        _logger.w(
+          "⚠️ [MULTIPART WARNING] ${uri.path}\n"
+          "Status: ${response.statusCode} | ⏱ Vaqt: ${stopwatch.elapsedMilliseconds}ms\n"
+          "Body: ${response.body}",
+        );
+      }
+      return response;
+    } catch (e) {
+      stopwatch.stop();
+      _logger.e(
+        "❌ [MULTIPART ERROR] ${uri.path} | ⏱ Vaqt: ${stopwatch.elapsedMilliseconds}ms\nError: $e",
+      );
+      rethrow;
+    }
+  }
+
   // Helper for GET requests with logging
   Future<http.Response> _get(Uri uri, {bool withAuth = true}) async {
     final stopwatch = Stopwatch()..start();
@@ -70,10 +131,10 @@ class ApiService {
 
   // Helper for POST requests with logging
   Future<http.Response> _post(
-    Uri uri, {
-    Object? body,
-    bool withAuth = true,
-  }) async {
+      Uri uri, {
+        Object? body,
+        bool withAuth = true,
+      }) async {
     final stopwatch = Stopwatch()..start();
     _logger.i("🌐 [POST REQUEST] ${uri.toString()}\nPayload: $body");
     try {
@@ -81,18 +142,21 @@ class ApiService {
       final response = await http.post(uri, headers: headers, body: body);
       stopwatch.stop();
 
+      final String bodyText = response.body;
+
       if (response.statusCode >= 200 && response.statusCode < 300) {
         _logger.d(
           "📥 [POST SUCCESS] ${uri.path}\n"
-          "Status: ${response.statusCode} | ⏱ Vaqt: ${stopwatch.elapsedMilliseconds}ms\n"
-          "Body: ${response.body}",
+              "Status: ${response.statusCode} | ⏱ Vaqt: ${stopwatch.elapsedMilliseconds}ms",
         );
+        // Uzun Body ni bo'lib to'liq konsolga chiqaramiz:
+        debugPrint("Body: $bodyText", wrapWidth: 1024);
       } else {
         _logger.w(
           "⚠️ [POST WARNING] ${uri.path}\n"
-          "Status: ${response.statusCode} | ⏱ Vaqt: ${stopwatch.elapsedMilliseconds}ms\n"
-          "Body: ${response.body}",
+              "Status: ${response.statusCode} | ⏱ Vaqt: ${stopwatch.elapsedMilliseconds}ms",
         );
+        debugPrint("Body: $bodyText", wrapWidth: 1024);
       }
       return response;
     } catch (e) {
@@ -103,7 +167,6 @@ class ApiService {
       rethrow;
     }
   }
-
   //Sin In funksiya
   Future<http.Response> sinIn(
     String phone,
@@ -225,14 +288,30 @@ class ApiService {
     return _get(uri, withAuth: true);
   }
 
+  Future<http.Response> qrShow(int id, String carNumber) {
+    final Uri uri = Uri.parse("$url/v2/drivers/qr_show/$id");
+    return _post(
+      uri,
+      withAuth: true,
+      body: jsonEncode({"car_number": carNumber}),
+    );
+  }
+
   Future<http.Response> showHistory(int id, int page) async {
     final Uri uri = Uri.parse("$url/drivers/$id/history?page=$page");
     return _get(uri, withAuth: true);
   }
-
-  Future<http.Response> pechat(String type, int id) async {
+  Future<http.Response> debtsShowHistory(int id, int page) async {
+    final Uri uri = Uri.parse("$url/v2/drivers/$id/debts-payments?page=$page");
+    return _get(uri, withAuth: true);
+  }
+  Future<http.Response> pechat(String type, int id, String? carNumber) async {
     final Uri uri = Uri.parse("$url/pechat/$id");
-    return _post(uri, withAuth: true, body: jsonEncode({"type": type}));
+    return _post(
+      uri,
+      withAuth: true,
+      body: jsonEncode({"type": type, "car_number": ?carNumber}),
+    );
   }
 
   Future<http.Response> pay(int id, int count) async {
@@ -241,6 +320,23 @@ class ApiService {
       uri,
       withAuth: true,
       body: jsonEncode({"count": count.toString()}),
+    );
+  }
+
+  Future<http.Response> debtsPay(int id, int amount) async {
+    final Uri uri = Uri.parse("$url/v2/drivers/$id/debts/pay");
+    return _post(
+      uri,
+      withAuth: true,
+      body: jsonEncode({"amount": amount.toString()}),
+    );
+  }
+  Future<http.Response> debts(int id, int amount,String? note) async {
+    final Uri uri = Uri.parse("$url/v2/drivers/$id/debts");
+    return _post(
+      uri,
+      withAuth: true,
+      body: jsonEncode({"amount": amount.toString(),"note":note}),
     );
   }
 
@@ -262,21 +358,28 @@ class ApiService {
     String name,
     String phone,
     String carNumer,
+    File? image,
     int? id,
   ) async {
+    final bool isEdit = id != null;
     final Uri uri = Uri.parse(
-      id != null ? "$url/drivers/$id" : "$url/drivers/store",
+      isEdit ? "$url/v2/drivers/$id" : "$url/v2/drivers/store",
     );
-    return _post(
+
+    return _sendMultipart(
+      'POST', // har doim POST
       uri,
       withAuth: true,
-      body: jsonEncode({
+      fields: {
+        if (isEdit) "_method": "POST", // Laravel buni PATCH deb o'qiydi
         "name": name,
         "phone": phone,
         "car_number": carNumer
             .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
             .toUpperCase(),
-      }),
+      },
+      file: image,
+      fileField: 'avatar',
     );
   }
 
@@ -294,7 +397,7 @@ class ApiService {
       uri,
       withAuth: true,
       body: jsonEncode({
-        "branch_id": id??"",
+        "branch_id": id ?? "",
         "type": type,
         "date": date ?? "",
         "week_start": weekStart ?? "",
@@ -304,8 +407,35 @@ class ApiService {
       }),
     );
   }
-  Future<http.Response>contact(){
+
+  Future<http.Response> contact() {
     final Uri uri = Uri.parse("$url/contact");
-    return _get(uri,withAuth: true);
+    return _get(uri, withAuth: true);
+  }
+
+  /// avatar_url dagi rasmni yuklab, telefonga saqlaydi. URL null/bo'sh bo'lsa null.
+  Future<File?> downloadImage(String avatarUrl) async {
+    final Uri uri = Uri.parse(avatarUrl.trim());
+    _logger.i("🌐 [IMAGE] $uri");
+
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 30));
+
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        _logger.w("⚠️ [IMAGE] Status: ${response.statusCode}");
+        return null;
+      }
+
+      final file = File(
+        '${Directory.systemTemp.path}/${uri.pathSegments.last}',
+      );
+      await file.writeAsBytes(response.bodyBytes);
+
+      _logger.d("📥 [IMAGE OK] ${response.bodyBytes.length ~/ 1024} KB");
+      return file;
+    } catch (e) {
+      _logger.e("❌ [IMAGE ERROR] $uri\nError: $e");
+      return null;
+    }
   }
 }

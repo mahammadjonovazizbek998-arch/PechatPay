@@ -6,12 +6,16 @@ sealed class HomleState {
   final HistoryHomePage? historyHomePage;
   final DriverNoactiveResponse? driverNoactiveResponse;
   final PechatCreateResponse? pechatCreateResponse;
+  final DebtCreateResponse? debtCreateResponse;
+  final DebtPayResponse? debtPayResponse;
 
   const HomleState({
     required this.currentIndex,
     required this.historyHomePage,
     required this.driverNoactiveResponse,
     required this.pechatCreateResponse,
+    required this.debtCreateResponse,
+    required this.debtPayResponse,
   });
 }
 
@@ -21,6 +25,8 @@ final class HomleInitial extends HomleState {
     required super.historyHomePage,
     required super.driverNoactiveResponse,
     required super.pechatCreateResponse,
+    required super.debtCreateResponse,
+    required super.debtPayResponse,
   });
 }
 
@@ -30,6 +36,8 @@ final class HomleFinish extends HomleState {
     required super.historyHomePage,
     required super.driverNoactiveResponse,
     required super.pechatCreateResponse,
+    required super.debtCreateResponse,
+    required super.debtPayResponse,
   });
 }
 
@@ -39,6 +47,8 @@ final class HomeLoding extends HomleState {
     required super.historyHomePage,
     required super.driverNoactiveResponse,
     required super.pechatCreateResponse,
+    required super.debtCreateResponse,
+    required super.debtPayResponse,
   });
 }
 
@@ -51,5 +61,7 @@ final class HomeError extends HomleState {
     required super.driverNoactiveResponse,
     required this.tokenErorrModel,
     required super.pechatCreateResponse,
+    required super.debtCreateResponse,
+    required super.debtPayResponse,
   });
 }

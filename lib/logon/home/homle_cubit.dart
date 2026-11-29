@@ -2,6 +2,8 @@ import 'package:bloc/bloc.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:pechat_pay/data/repository/auth.dart';
 
+import '../../data/driver_model/debts_model.dart';
+import '../../data/driver_model/debts_pay_model.dart';
 import '../../data/driver_model/driver_noactive_model.dart';
 import '../../data/driver_model/history_home_page.dart';
 
@@ -18,6 +20,8 @@ class HomleCubit extends Cubit<HomleState> {
           historyHomePage: null,
           driverNoactiveResponse: null,
           pechatCreateResponse: null,
+          debtCreateResponse: null,
+          debtPayResponse: null,
         ),
       );
   AuthRepository authRepository = AuthRepository();
@@ -30,6 +34,8 @@ class HomleCubit extends Cubit<HomleState> {
           historyHomePage: null,
           driverNoactiveResponse: state.driverNoactiveResponse,
           pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     }
@@ -43,6 +49,8 @@ class HomleCubit extends Cubit<HomleState> {
           tokenErorrModel: response,
           driverNoactiveResponse: state.driverNoactiveResponse,
           pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     } else if (response is HistoryHomePage) {
@@ -57,6 +65,8 @@ class HomleCubit extends Cubit<HomleState> {
                 ),
           driverNoactiveResponse: state.driverNoactiveResponse,
           pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     }
@@ -70,6 +80,8 @@ class HomleCubit extends Cubit<HomleState> {
           historyHomePage: state.historyHomePage,
           driverNoactiveResponse: null,
           pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     }
@@ -83,6 +95,8 @@ class HomleCubit extends Cubit<HomleState> {
           tokenErorrModel: response,
           driverNoactiveResponse: state.driverNoactiveResponse,
           pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     } else if (response is DriverNoactiveResponse) {
@@ -100,21 +114,25 @@ class HomleCubit extends Cubit<HomleState> {
                   meta: response.meta,
                 ),
           pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     }
   }
 
-  Future<void> pechat(int id, String type) async {
+  Future<void> pechat(int id, String type, String? carNumber) async {
     emit(
       HomeLoding(
         currentIndex: state.currentIndex,
         historyHomePage: state.historyHomePage,
         driverNoactiveResponse: state.driverNoactiveResponse,
         pechatCreateResponse: state.pechatCreateResponse,
+        debtCreateResponse: state.debtCreateResponse,
+        debtPayResponse: state.debtPayResponse,
       ),
     );
-    final response = await authRepository.pechat(id, type);
+    final response = await authRepository.pechat(id, type, carNumber);
 
     if (response is TokenErorrModel) {
       emit(
@@ -124,6 +142,8 @@ class HomleCubit extends Cubit<HomleState> {
           tokenErorrModel: response,
           driverNoactiveResponse: state.driverNoactiveResponse,
           pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     } else if (response is PechatCreateResponse) {
@@ -133,6 +153,8 @@ class HomleCubit extends Cubit<HomleState> {
           historyHomePage: state.historyHomePage,
           driverNoactiveResponse: state.driverNoactiveResponse,
           pechatCreateResponse: response,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     }
@@ -145,6 +167,8 @@ class HomleCubit extends Cubit<HomleState> {
         historyHomePage: state.historyHomePage,
         driverNoactiveResponse: state.driverNoactiveResponse,
         pechatCreateResponse: state.pechatCreateResponse,
+        debtCreateResponse: state.debtCreateResponse,
+        debtPayResponse: state.debtPayResponse,
       ),
     );
   }
@@ -156,6 +180,8 @@ class HomleCubit extends Cubit<HomleState> {
         historyHomePage: state.historyHomePage,
         driverNoactiveResponse: state.driverNoactiveResponse,
         pechatCreateResponse: state.pechatCreateResponse,
+        debtCreateResponse: state.debtCreateResponse,
+        debtPayResponse: state.debtPayResponse,
       ),
     );
     final response = await authRepository.pay(id, count);
@@ -167,6 +193,8 @@ class HomleCubit extends Cubit<HomleState> {
           tokenErorrModel: response,
           driverNoactiveResponse: state.driverNoactiveResponse,
           pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
         ),
       );
     } else if (response is PechatCreateResponse) {
@@ -176,6 +204,85 @@ class HomleCubit extends Cubit<HomleState> {
           historyHomePage: state.historyHomePage,
           driverNoactiveResponse: state.driverNoactiveResponse,
           pechatCreateResponse: response,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: state.debtPayResponse,
+        ),
+      );
+    }
+  }
+
+  Future<void> debts(int id, int amount, String? note) async {
+    emit(
+      HomeLoding(
+        currentIndex: state.currentIndex,
+        historyHomePage: state.historyHomePage,
+        driverNoactiveResponse: state.driverNoactiveResponse,
+        pechatCreateResponse: state.pechatCreateResponse,
+        debtCreateResponse: null,
+        debtPayResponse: null,
+      ),
+    );
+    final response = await authRepository.debts(id, amount, note);
+
+    if (response is TokenErorrModel) {
+      emit(
+        HomeError(
+          currentIndex: state.currentIndex,
+          historyHomePage: state.historyHomePage,
+          tokenErorrModel: response,
+          driverNoactiveResponse: state.driverNoactiveResponse,
+          pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: null,
+          debtPayResponse: state.debtPayResponse,
+        ),
+      );
+    } else if (response is DebtCreateResponse) {
+      emit(
+        HomleFinish(
+          currentIndex: state.currentIndex,
+          historyHomePage: state.historyHomePage,
+          driverNoactiveResponse: state.driverNoactiveResponse,
+          pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: response,
+          debtPayResponse: state.debtPayResponse,
+        ),
+      );
+    }
+  }
+
+  Future<void> debtsPay(int id, int amount) async {
+    emit(
+      HomeLoding(
+        currentIndex: state.currentIndex,
+        historyHomePage: state.historyHomePage,
+        driverNoactiveResponse: state.driverNoactiveResponse,
+        pechatCreateResponse: state.pechatCreateResponse,
+        debtCreateResponse: state.debtCreateResponse,
+        debtPayResponse: null,
+      ),
+    );
+    final response = await authRepository.debtsPay(id, amount);
+    if (response is TokenErorrModel) {
+      emit(
+        HomeError(
+          currentIndex: state.currentIndex,
+          historyHomePage: state.historyHomePage,
+          tokenErorrModel: response,
+          driverNoactiveResponse: state.driverNoactiveResponse,
+          pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: null,
+        ),
+      );
+    } else if (response is DebtPayResponse) {
+      emit(
+        HomleFinish(
+          currentIndex: state.currentIndex,
+          historyHomePage: state.historyHomePage,
+          driverNoactiveResponse: state.driverNoactiveResponse,
+          pechatCreateResponse: state.pechatCreateResponse,
+          debtCreateResponse: state.debtCreateResponse,
+          debtPayResponse: response,
         ),
       );
     }

@@ -1,9 +1,10 @@
-
 // Ishlatish:
 //   final res = StatsResponse.fromJson(jsonDecode(body));
 //   res.data.summary.count;
 //   res.data.pechatTrend.first.count;      // jami (filial: serverdan, tarmoq: yig'indi)
 //   res.data.pechatTrend.first.branches;   // tarmoq javobida: har bir filial bo'yicha
+//   res.data.summary.debtCount;
+//   res.data.allTimeUnpaidDebt.summa;
 
 int _toInt(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
@@ -29,6 +30,7 @@ class StatsData {
   final StatsDate? date;
   final StatsSummary summary;
   final UnpaidPechats allTimeUnpaidPechats;
+  final UnpaidDebt allTimeUnpaidDebt;          // ← yangi
   final StatsSummary? previous;
   final StatsSummary? shift1;
   final StatsSummary? shift2;
@@ -40,6 +42,7 @@ class StatsData {
     this.date,
     required this.summary,
     required this.allTimeUnpaidPechats,
+    required this.allTimeUnpaidDebt,           // ← yangi
     this.previous,
     this.shift1,
     this.shift2,
@@ -55,6 +58,8 @@ class StatsData {
     summary: StatsSummary.fromJson(json['summary']),
     allTimeUnpaidPechats:
     UnpaidPechats.fromJson(json['all_time_unpaid_pechats']),
+    allTimeUnpaidDebt: UnpaidDebt.fromJson(                     // ← yangi
+        json['all_time_unpaid_debt'] ?? {}),
     previous: json['previous'] != null
         ? StatsSummary.fromJson(json['previous'])
         : null,
@@ -79,6 +84,7 @@ class StatsData {
     'date': date?.toJson() ?? [],
     'summary': summary.toJson(),
     'all_time_unpaid_pechats': allTimeUnpaidPechats.toJson(),
+    'all_time_unpaid_debt': allTimeUnpaidDebt.toJson(),        // ← yangi
     'previous': previous?.toJson(),
     'shift_1': shift1?.toJson(),
     'shift_2': shift2?.toJson(),
@@ -137,6 +143,18 @@ class StatsSummary {
   final int paymentSumma;
   final int paymentUniqueDriversCount;
 
+  // ← yangi debt maydonlari
+  final int debtCount;
+  final int debtSumma;
+  final int debtDriverCount;
+  final int debtPaidSumma;
+  final int debtRemainingCount;
+  final int debtRemainingDriverCount;
+  final int debtRemainingSumma;
+  final int debtPaymentCount;
+  final int debtPaymentSumma;
+  final int debtPaymentDriverCount;
+
   StatsSummary({
     required this.count,
     required this.summa,
@@ -145,6 +163,16 @@ class StatsSummary {
     required this.paymentPechatCount,
     required this.paymentSumma,
     required this.paymentUniqueDriversCount,
+    required this.debtCount,
+    required this.debtSumma,
+    required this.debtDriverCount,
+    required this.debtPaidSumma,
+    required this.debtRemainingCount,
+    required this.debtRemainingDriverCount,
+    required this.debtRemainingSumma,
+    required this.debtPaymentCount,
+    required this.debtPaymentSumma,
+    required this.debtPaymentDriverCount,
   });
 
   factory StatsSummary.fromJson(Map<String, dynamic> json) => StatsSummary(
@@ -155,6 +183,17 @@ class StatsSummary {
     paymentPechatCount: _toInt(json['payment_pechat_count']),
     paymentSumma: _toInt(json['payment_summa']),
     paymentUniqueDriversCount: _toInt(json['payment_unique_drivers_count']),
+    // debt
+    debtCount: _toInt(json['debt_count']),
+    debtSumma: _toInt(json['debt_summa']),
+    debtDriverCount: _toInt(json['debt_driver_count']),
+    debtPaidSumma: _toInt(json['debt_paid_summa']),
+    debtRemainingCount: _toInt(json['debt_remaining_count']),
+    debtRemainingDriverCount: _toInt(json['debt_remaining_driver_count']),
+    debtRemainingSumma: _toInt(json['debt_remaining_summa']),
+    debtPaymentCount: _toInt(json['debt_payment_count']),
+    debtPaymentSumma: _toInt(json['debt_payment_summa']),
+    debtPaymentDriverCount: _toInt(json['debt_payment_driver_count']),
   );
 
   Map<String, dynamic> toJson() => {
@@ -165,6 +204,17 @@ class StatsSummary {
     'payment_pechat_count': paymentPechatCount,
     'payment_summa': paymentSumma,
     'payment_unique_drivers_count': paymentUniqueDriversCount,
+    // debt
+    'debt_count': debtCount,
+    'debt_summa': debtSumma,
+    'debt_driver_count': debtDriverCount,
+    'debt_paid_summa': debtPaidSumma,
+    'debt_remaining_count': debtRemainingCount,
+    'debt_remaining_driver_count': debtRemainingDriverCount,
+    'debt_remaining_summa': debtRemainingSumma,
+    'debt_payment_count': debtPaymentCount,
+    'debt_payment_summa': debtPaymentSumma,
+    'debt_payment_driver_count': debtPaymentDriverCount,
   };
 }
 
@@ -180,6 +230,24 @@ class UnpaidPechats {
   );
 
   Map<String, dynamic> toJson() => {'count': count, 'summa': summa};
+}
+
+/// Yangi: all_time_unpaid_debt
+class UnpaidDebt {
+  final int driversCount;
+  final int summa;
+
+  UnpaidDebt({required this.driversCount, required this.summa});
+
+  factory UnpaidDebt.fromJson(Map<String, dynamic> json) => UnpaidDebt(
+    driversCount: _toInt(json['drivers_count']),
+    summa: _toInt(json['summa']),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'drivers_count': driversCount,
+    'summa': summa,
+  };
 }
 
 /// Tarmoq javobida trend ichidagi bitta filial (do'kon) qiymati.

@@ -7,9 +7,9 @@ class TokenErorrModel {
   factory TokenErorrModel.formJson(Map<String, dynamic> json) {
     return TokenErorrModel(
       message: json["message"] ?? "",
-      data: json["data"] != null
-          ? TokenErrorModelData.formJson(json["data"])
-          : null,
+      data:   (json["data"] != null && json["data"] is Map<String, dynamic>)
+        ? TokenErrorModelData.formJson(json["data"] as Map<String, dynamic>)
+        : null,
     );
   }
 }

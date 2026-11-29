@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:bloc/bloc.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:pechat_pay/data/repository/auth.dart';
 import 'package:pechat_pay/logon/home/homle_cubit.dart';
 import '../../data/driver_model/chip_model.dart';
+import '../../data/driver_model/debt_history_response.dart';
 import '../../data/driver_model/driver_noactive_model.dart';
 import '../../data/driver_model/show_history.dart';
 import '../../data/driver_model/show_model.dart';
@@ -15,50 +18,54 @@ class TasksCubit extends Cubit<TasksState> {
   AuthRepository authRepository = AuthRepository();
 
   TasksCubit()
-    : super(
-        TasksInitial(
-          value: "name",
-          hidingData: false,
-          rapidOperations: false,
-          number: 0,
-          selectedIndex: null,
-          driverDetailData: null,
-          unpaidPechatsSum: 0,
-          driverHistoryResponse: null,
-          type: true,
-          chip: [
-            ChipModel(name: "Barchasi", key: "all", selected: true),
-            ChipModel(
-              name: "7 kun faol emas",
-              key: "inactive_7",
-              selected: false,
-            ),
-            ChipModel(
-              name: "15 kun faol emas",
-              key: "inactive_15",
-              selected: false,
-            ),
-            ChipModel(
-              name: "30 kun faol emas",
-              key: "inactive_30",
-              selected: false,
-            ),
-            ChipModel(name: "Naqd puli bor", key: "has_cash", selected: false),
-            ChipModel(name: "Qarzdor", key: "has_debt", selected: false),
-            ChipModel(name: "Pechati bor", key: "has_pechat", selected: false),
-            ChipModel(name: "Pechati yo‘q", key: "no_pechat", selected: false),
-          ],
-          driversPage: null,
+      : super(
+    TasksInitial(
+      value: "name",
+      hidingData: false,
+      rapidOperations: false,
+      number: 0,
+      selectedIndex: null,
+      driverDetailData: null,
+      unpaidPechatsSum: 0,
+      driverHistoryResponse: null,
+      type: true,
+      chip: [
+        ChipModel(name: "Barchasi", key: "all", selected: true),
+        ChipModel(
+          name: "7 kun faol emas",
+          key: "inactive_7",
+          selected: false,
         ),
-      );
+        ChipModel(
+          name: "15 kun faol emas",
+          key: "inactive_15",
+          selected: false,
+        ),
+        ChipModel(
+          name: "30 kun faol emas",
+          key: "inactive_30",
+          selected: false,
+        ),
+        ChipModel(name: "Naqd puli bor", key: "has_cash", selected: false),
+        ChipModel(name: "Qarzdor", key: "has_debt", selected: false),
+        ChipModel(name: "Pechati bor", key: "has_pechat", selected: false),
+        ChipModel(name: "Pechati yo‘q", key: "no_pechat", selected: false),
+      ],
+      driversPage: null,
+      image: null,
+      debt: false,
+      debtHistoryResponse: null,
+      isDebt: false,
+    ),
+  );
 
-  Future<void> onTap(
-    String value,
-    bool hidingData,
-    bool rapidOperations,
-    int? selectedIndex,
-    bool type,
-  ) async {
+  Future<void> onTap(String value,
+      bool hidingData,
+      bool rapidOperations,
+      int? selectedIndex,
+      bool type,
+      bool debt,
+      bool isDebts,) async {
     emit(
       TasksFinish(
         unpaidPechatsSum: state.unpaidPechatsSum,
@@ -72,6 +79,10 @@ class TasksCubit extends Cubit<TasksState> {
         type: type,
         chip: state.chip,
         driversPage: state.driversPage,
+        image: state.image,
+        debt: debt,
+        isDebt: isDebts,
+        debtHistoryResponse: state.debtHistoryResponse,
       ),
     );
   }
@@ -107,6 +118,10 @@ class TasksCubit extends Cubit<TasksState> {
         type: state.type,
         chip: newchip,
         driversPage: state.driversPage,
+        image: state.image,
+        debt: state.debt,
+        debtHistoryResponse: state.debtHistoryResponse,
+        isDebt: state.isDebt,
       ),
     );
   }
@@ -130,6 +145,10 @@ class TasksCubit extends Cubit<TasksState> {
           type: state.type,
           chip: state.chip,
           driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
     } else {
@@ -147,12 +166,16 @@ class TasksCubit extends Cubit<TasksState> {
           type: state.type,
           chip: state.chip,
           driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
     }
   }
 
-  Future<void> show(int id, int page) async {
+  Future<void> show(int id, int page, String? carNumber) async {
     emit(
       TasksLoding(
         unpaidPechatsSum: 0,
@@ -166,14 +189,24 @@ class TasksCubit extends Cubit<TasksState> {
         type: state.type,
         chip: state.chip,
         driversPage: state.driversPage,
+        image: null,
+
+        debt: false,
+        debtHistoryResponse: state.debtHistoryResponse,
+        isDebt: false,
       ),
     );
     final response = await Future.wait([
-      authRepository.show(id),
+      carNumber == null
+          ? authRepository.show(id)
+          : authRepository.qrShow(id, carNumber),
       authRepository.showHistory(id, page),
+      authRepository.debtsShowHistory(id, page),
     ]);
 
-    if (response[0] is TokenErorrModel || response[0] is TokenErorrModel) {
+    if (response[0] is TokenErorrModel ||
+        response[1] is TokenErorrModel ||
+        response[2] is TokenErorrModel) {
       emit(
         TasksError(
           unpaidPechatsSum: state.unpaidPechatsSum,
@@ -183,17 +216,26 @@ class TasksCubit extends Cubit<TasksState> {
           number: state.number,
           selectedIndex: state.selectedIndex,
           driverDetailData: state.driverDetailData,
-          tokenErorrModel: response[0] == TokenErorrModel
+          tokenErorrModel:
+          response[0]
+          is TokenErorrModel // <-- == o'rniga is yoziladi
               ? response[0]
-              : response[1],
+              : response[1] is TokenErorrModel
+              ? response[1]
+              : response[2],
           driverHistoryResponse: state.driverHistoryResponse,
           type: state.type,
           chip: state.chip,
           driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
     } else if (response[0] is DriverDetailData &&
-        response[1] is DriverHistoryResponse) {
+        response[1] is DriverHistoryResponse &&
+        response[2] is DebtHistoryResponse) {
       emit(
         TasksFinish(
           unpaidPechatsSum: state.unpaidPechatsSum,
@@ -207,8 +249,15 @@ class TasksCubit extends Cubit<TasksState> {
           type: state.type,
           chip: state.chip,
           driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+          debtHistoryResponse: response[2],
+          isDebt: state.isDebt,
         ),
       );
+      if (response[0].driver.avatarUrl != null) {
+        image(response[0].driver.avatarUrl);
+      }
     }
   }
 
@@ -227,6 +276,11 @@ class TasksCubit extends Cubit<TasksState> {
           type: state.type,
           chip: state.chip,
           driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
     }
@@ -246,6 +300,10 @@ class TasksCubit extends Cubit<TasksState> {
           type: state.type,
           chip: state.chip,
           driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
     } else if (response is DriverHistoryResponse) {
@@ -261,15 +319,96 @@ class TasksCubit extends Cubit<TasksState> {
           driverHistoryResponse: page == 1
               ? response
               : DriverHistoryResponse(
-                  data: [
-                    ...state.driverHistoryResponse!.data,
-                    ...response.data,
-                  ],
-                  meta: response.meta,
-                ),
+            data: [
+              ...state.driverHistoryResponse!.data,
+              ...response.data,
+            ],
+            meta: response.meta,
+          ),
           type: state.type,
           chip: state.chip,
           driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
+        ),
+      );
+    }
+  }
+
+  Future<void> debtsShowHistory(int id, int page) async {
+    if (page == 1) {
+      emit(
+        TasksLoding(
+          unpaidPechatsSum: state.unpaidPechatsSum,
+          value: state.value,
+          hidingData: state.hidingData,
+          rapidOperations: state.rapidOperations,
+          number: state.number,
+          selectedIndex: state.selectedIndex,
+          driverDetailData: state.driverDetailData,
+          driverHistoryResponse: state.driverHistoryResponse,
+          type: state.type,
+          chip: state.chip,
+          driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+
+          debtHistoryResponse: null,
+          isDebt: state.isDebt,
+        ),
+      );
+    }
+    final response = await authRepository.debtsShowHistory(id, page);
+    if (response is TokenErorrModel) {
+      emit(
+        TasksError(
+          unpaidPechatsSum: state.unpaidPechatsSum,
+          value: state.value,
+          hidingData: state.hidingData,
+          rapidOperations: state.rapidOperations,
+          number: state.number,
+          selectedIndex: state.selectedIndex,
+          driverDetailData: state.driverDetailData,
+          tokenErorrModel: response,
+          driverHistoryResponse: state.driverHistoryResponse,
+          type: state.type,
+          chip: state.chip,
+          driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
+        ),
+      );
+    } else if (response is DebtHistoryResponse) {
+      emit(
+        TasksFinish(
+          unpaidPechatsSum: state.unpaidPechatsSum,
+          value: state.value,
+          hidingData: state.hidingData,
+          rapidOperations: state.rapidOperations,
+          number: state.number,
+          selectedIndex: state.selectedIndex,
+          driverDetailData: state.driverDetailData,
+          driverHistoryResponse: state.driverHistoryResponse,
+          type: state.type,
+          chip: state.chip,
+          driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+
+          debtHistoryResponse: page == 1 ? response
+              : DebtHistoryResponse(
+            data: [
+              ...state.debtHistoryResponse!.data,
+              ...response.data,
+            ],
+            meta: response.meta, message: response.message,
+          ),
+          isDebt: state.isDebt,
         ),
       );
     }
@@ -294,6 +433,10 @@ class TasksCubit extends Cubit<TasksState> {
           type: state.type,
           chip: state.chip,
           driversPage: null,
+          image: null,
+          debt: state.debt,
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
     }
@@ -318,6 +461,10 @@ class TasksCubit extends Cubit<TasksState> {
           type: state.type,
           chip: state.chip,
           driversPage: null,
+          image: state.image,
+          debt: state.debt,
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
     } else if (response is DriverNoactiveResponse) {
@@ -336,20 +483,24 @@ class TasksCubit extends Cubit<TasksState> {
           driversPage: page == 1
               ? response
               : DriverNoactiveResponse(
-                  data: [...state.driversPage!.data, ...response.data],
-                  meta: response.meta,
-                ),
+            data: [...state.driversPage!.data, ...response.data],
+            meta: response.meta,
+          ),
+          image: state.image,
+          debt: state.debt,
+
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
     }
   }
 
-  Future<bool> createUpdateDriver(
-      String name,
+  Future<bool> createUpdateDriver(String name,
       String phone,
       String carNumer,
-      int? id,
-      ) async {
+      File? image,
+      int? id,) async {
     emit(
       TasksLoding(
         unpaidPechatsSum: state.unpaidPechatsSum,
@@ -363,15 +514,23 @@ class TasksCubit extends Cubit<TasksState> {
         type: state.type,
         chip: state.chip,
         driversPage: state.driversPage,
+        image: state.image,
+        debt: state.debt,
+
+        debtHistoryResponse: state.debtHistoryResponse,
+        isDebt: state.isDebt,
       ),
     );
 
     final response = await authRepository.createUpdateDriver(
-      name, phone, carNumer, id,
+      name,
+      phone,
+      carNumer,
+      image,
+      id,
     );
 
     if (response is TokenErorrModel) {
-
       emit(
         TasksError(
           unpaidPechatsSum: state.unpaidPechatsSum,
@@ -386,6 +545,10 @@ class TasksCubit extends Cubit<TasksState> {
           type: state.type,
           chip: state.chip,
           driversPage: state.driversPage,
+          image: state.image,
+          debt: state.debt,
+          debtHistoryResponse: state.debtHistoryResponse,
+          isDebt: state.isDebt,
         ),
       );
       return false;
@@ -403,9 +566,55 @@ class TasksCubit extends Cubit<TasksState> {
         type: state.type,
         chip: state.chip,
         driversPage: state.driversPage,
+        image: state.image,
+        debt: state.debt,
+        debtHistoryResponse: state.debtHistoryResponse,
+        isDebt: state.isDebt,
       ),
     );
     await sl<HomleCubit>().historyHomePage(1);
     return true;
+  }
+
+  Future<void> image(String avatrUrl) async {
+    emit(
+      TasksLightLoad(
+        value: state.value,
+        hidingData: state.hidingData,
+        rapidOperations: state.rapidOperations,
+        number: state.number,
+        selectedIndex: state.selectedIndex,
+        driverDetailData: state.driverDetailData,
+        driverHistoryResponse: state.driverHistoryResponse,
+        unpaidPechatsSum: state.unpaidPechatsSum,
+        type: state.type,
+        chip: state.chip,
+        driversPage: state.driversPage,
+        image: null,
+        debt: state.debt,
+        debtHistoryResponse: state.debtHistoryResponse,
+        isDebt: state.isDebt,
+      ),
+    );
+    final response = await authRepository.image(avatrUrl);
+    emit(
+      TasksFinish(
+        value: state.value,
+        hidingData: state.hidingData,
+        rapidOperations: state.rapidOperations,
+        number: state.number,
+        selectedIndex: state.selectedIndex,
+        driverDetailData: state.driverDetailData,
+        unpaidPechatsSum: state.unpaidPechatsSum,
+        driverHistoryResponse: state.driverHistoryResponse,
+        type: state.type,
+        chip: state.chip,
+        driversPage: state.driversPage,
+        image: response,
+        debt: state.debt,
+        debtHistoryResponse: state.debtHistoryResponse,
+        isDebt: state.isDebt,
+      ),
+    );
   }
 }

@@ -79,7 +79,7 @@ class AppValidator {
   static String? driverName({String? value}) {
     if (value == null || value.trim().isEmpty) {
       return "Driver ismi bo'sh qolishi mumkin emas";
-    } else if (!RegExp(r"^[a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ\s'-]+$")
+    } else if (!RegExp(r"^[a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ0-9\s'-]+$")
         .hasMatch(value.trim())) {
       return "Driver ismini to'g'ri kiriting";
     } else if (value.trim().isEmpty || value.trim().length > 50) {

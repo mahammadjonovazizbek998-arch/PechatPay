@@ -1,7 +1,11 @@
+import 'dart:io';
+
+import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:pechat_pay/data/repository/auth.dart';
 import 'package:pechat_pay/data/style/text_form_style.dart';
 import 'package:pechat_pay/logon/tasks/tasks_cubit.dart';
@@ -11,6 +15,12 @@ import '../../../../data/style/validaor.dart';
 import '../../../../data/theme/theme_class.dart';
 import '../list_tile.dart';
 
+enum _Layout { phone, smallTablet, tablet }
+
+// ============================================================
+// ASOSIY EKRAN
+// ============================================================
+
 class DriverAddEdit extends StatefulWidget {
   final String? driverName;
   final String? driverPhoneNumber;
@@ -18,6 +28,7 @@ class DriverAddEdit extends StatefulWidget {
   final int? id;
   final String? unpaidPechatsCount;
   final String? unpaidPechatsSum;
+  final File? image;
 
   const DriverAddEdit({
     super.key,
@@ -27,6 +38,7 @@ class DriverAddEdit extends StatefulWidget {
     this.id,
     this.unpaidPechatsSum,
     this.unpaidPechatsCount,
+    this.image,
   });
 
   @override
@@ -35,22 +47,29 @@ class DriverAddEdit extends StatefulWidget {
 
 class _DriverAddEditState extends State<DriverAddEdit> {
   final formKey = GlobalKey<FormState>();
+  final ImagePicker picker = ImagePicker();
 
   String? name;
   String? phone;
   String? carNumber;
-
   bool isLoadingShown = false;
+  File? selectedImage;
 
-  double get shortestSide => MediaQuery.sizeOf(context).shortestSide;
+  bool get isEdit => widget.driverName != null;
 
-  bool get isPhone => shortestSide < 600;
+  _Layout get layout {
+    final side = MediaQuery.sizeOf(context).shortestSide;
+    if (side < 600) return _Layout.phone;
+    if (side < 790) return _Layout.smallTablet;
+    return _Layout.tablet;
+  }
 
-  bool get isSmallTablet => shortestSide >= 600 && shortestSide < 790;
+  @override
+  void initState() {
+    super.initState();
+    selectedImage = widget.image;
+  }
 
-  bool get isTablet => shortestSide >= 790;
-
-  // ---- FIX: maydonlardagi qiymatlar shu yerga saqlanadi ----
   void onNameSaved(String? value) {
     name = value?.trim();
   }
@@ -66,35 +85,81 @@ class _DriverAddEditState extends State<DriverAddEdit> {
   }
 
   Future<void> onTap() async {
-    if (!formKey.currentState!.validate()) return;
+    if (isLoadingShown) return;
 
+    FocusScope.of(context).unfocus();
+
+    if (!formKey.currentState!.validate()) return;
     formKey.currentState!.save();
 
-    if (widget.licensePlate != carNumber ||
+    final oldPlate = (widget.licensePlate ?? '')
+        .replaceAll(' ', '')
+        .toUpperCase();
+    final oldPhone = (widget.driverPhoneNumber ?? '').replaceAll(' ', '');
+
+    final changed =
+        !isEdit ||
+        oldPlate != carNumber ||
         widget.driverName != name ||
-        widget.driverPhoneNumber != phone ||
-        (widget.driverName == null &&
-            widget.driverPhoneNumber == null &&
-            widget.licensePlate == null)) {
-      setState(() => isLoadingShown = true);
+        oldPhone != phone ||
+        selectedImage != widget.image;
 
-      try {
-        final ok = await context.read<TasksCubit>().createUpdateDriver(
-          name!,
-          phone!,
-          carNumber!,
-          widget.id,
+    // Hech narsa o'zgarmagan bo'lsa, jimgina turib qolmasdan ekrandan chiqamiz
+    if (!changed) {
+      Navigator.pop(context);
+      return;
+    }
+
+    setState(() => isLoadingShown = true);
+
+    try {
+      final ok = await context.read<TasksCubit>().createUpdateDriver(
+        name!,
+        phone!,
+        carNumber!,
+        selectedImage,
+        widget.id,
+      );
+
+      if (!mounted) return;
+
+      if (ok) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      debugPrint('Haydovchini saqlashda xatolik: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Xatolik yuz berdi. Qayta urinib ko'ring"),
+          ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isLoadingShown = false);
+      }
+    }
+  }
 
-        if (!mounted) return;
+  Future<void> pickImage(ImageSource source) async {
+    try {
+      final XFile? picked = await picker.pickImage(
+        source: source,
+        imageQuality: 85,
+      );
 
-        if (ok) {
-          Navigator.pop(context);
-        }
-      } finally {
-        if (mounted) {
-          setState(() => isLoadingShown = false);
-        }
+      if (picked == null || !mounted) return;
+
+      setState(() {
+        selectedImage = File(picked.path);
+      });
+    } catch (e) {
+      debugPrint('Rasm tanlashda xatolik: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Rasmni olib bo'lmadi")));
       }
     }
   }
@@ -103,136 +168,601 @@ class _DriverAddEditState extends State<DriverAddEdit> {
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
 
-    return Stack(
-      children: [
-        Scaffold(
-          appBar: AppBar(
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            elevation: 0,
-            backgroundColor: myTheme.globalBackgroundColor,
-            title: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.driverName != null
-                      ? "Haydovchini tahrirlash"
-                      : "Haydovchi qo'shish",
-                  textAlign: TextAlign.start,
-                  style: AppTextStyles.style18.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: myTheme.text,
+    return PopScope(
+      // Yuklanayotgan paytda orqaga qaytishni bloklaymiz
+      canPop: !isLoadingShown,
+      child: Stack(
+        children: [
+          Scaffold(
+            appBar: AppBar(
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              elevation: 0,
+              backgroundColor: myTheme.globalBackgroundColor,
+              toolbarHeight: 70.h,
+              title: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isEdit ? "Haydovchini tahrirlash" : "Haydovchi qo'shish",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.style18.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: myTheme.text,
+                    ),
                   ),
-                ),
-                Text(
-                  widget.driverName != null
-                      ? "Haydovchi shaxsiy va avtomobil ma'lumotlarini yangilash"
-                      : "PechatPay tizimiga yangi haydovchi ro'yxatdan o'tkazish",
-                  maxLines: 2,
-                  textAlign: TextAlign.start,
-                  style: AppTextStyles.style12.copyWith(
-                    color: myTheme.text,
-                    fontWeight: FontWeight.w100,
+                  Text(
+                    isEdit
+                        ? "Haydovchi shaxsiy va avtomobil ma'lumotlarini yangilash"
+                        : "PechatPay tizimiga yangi haydovchi ro'yxatdan o'tkazish",
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.style12.copyWith(
+                      color: myTheme.text,
+                      fontWeight: FontWeight.w100,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            toolbarHeight: 70.h,
-          ),
-
-          body: SafeArea(
-            child: Form(
-              key: formKey,
-              child: Builder(
-                builder: (context) {
-                  if (isPhone) {
-                    return IsPhoneDriverAddEdit(
-                      driverName: widget.driverName,
-                      driverPhoneNumber: widget.driverPhoneNumber,
-                      licensePlate: widget.licensePlate,
-                      id: widget.id,
-                      unpaidPechatsCount: widget.unpaidPechatsCount,
-                      unpaidPechatsSum: widget.unpaidPechatsSum,
-                      onTap: onTap,
-                      onNameSaved: onNameSaved,
-                      onPhoneSaved: onPhoneSaved,
-                      onPlateSaved: onPlateSaved,
-                    );
-                  } else if (isSmallTablet) {
-                    return IsSmallTabletDriverAddEdit(
-                      driverName: widget.driverName,
-                      driverPhoneNumber: widget.driverPhoneNumber,
-                      licensePlate: widget.licensePlate,
-                      id: widget.id,
-                      unpaidPechatsCount: widget.unpaidPechatsCount,
-                      unpaidPechatsSum: widget.unpaidPechatsSum,
-                      onTap: onTap,
-                      onNameSaved: onNameSaved,
-                      onPhoneSaved: onPhoneSaved,
-                      onPlateSaved: onPlateSaved,
-                    );
-                  } else {
-                    return IsTabletDriverAddEdit(
-                      driverName: widget.driverName,
-                      driverPhoneNumber: widget.driverPhoneNumber,
-                      licensePlate: widget.licensePlate,
-                      id: widget.id,
-                      unpaidPechatsCount: widget.unpaidPechatsCount,
-                      unpaidPechatsSum: widget.unpaidPechatsSum,
-                      onTap: onTap,
-                      onNameSaved: onNameSaved,
-                      onPhoneSaved: onPhoneSaved,
-                      onPlateSaved: onPlateSaved,
-                    );
-                  }
-                },
+                ],
               ),
             ),
+            body: SafeArea(
+              child: Form(
+                key: formKey,
+                child: _DriverFormBody(
+                  layout: layout,
+                  image: selectedImage,
+                  driverName: widget.driverName,
+                  driverPhoneNumber: widget.driverPhoneNumber,
+                  licensePlate: widget.licensePlate,
+                  unpaidPechatsCount: widget.unpaidPechatsCount,
+                  unpaidPechatsSum: widget.unpaidPechatsSum,
+                  onTap: onTap,
+                  onCamera: () => pickImage(ImageSource.camera),
+                  onGallery: () => pickImage(ImageSource.gallery),
+                  onRemove: () => setState(() => selectedImage = null),
+                  onNameSaved: onNameSaved,
+                  onPhoneSaved: onPhoneSaved,
+                  onPlateSaved: onPlateSaved,
+                ),
+              ),
+            ),
+          ),
+          if (isLoadingShown)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black87.withValues(alpha: 0.7),
+                child: Center(
+                  child: CircularProgressIndicator(color: myTheme.globalColor),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// YORDAMCHI FUNKSIYALAR
+// ============================================================
+
+/// Serverdan kelgan maydon xatosini oladi (bo'lmasa null).
+/// Misol: _serverError(state, (d) => d.name)
+String? _serverError(TasksState state, dynamic Function(dynamic data) pick) {
+  if (state is! TasksError) return null;
+  final data = state.tokenErorrModel.data;
+  if (data == null) return null;
+  final list = pick(data) as List?;
+  if (list == null || list.isEmpty) return null;
+  return list.first.toString();
+}
+
+/// "+998901234567" -> "901234567" (qisqa/bo'sh raqamda ham yiqilmaydi)
+String? _phoneForField(String? full) {
+  if (full == null) return null;
+  var digits = full.replaceAll(RegExp(r'\s'), '');
+  if (digits.startsWith('+998')) {
+    digits = digits.substring(4);
+  } else if (digits.startsWith('998')) {
+    digits = digits.substring(3);
+  }
+  return digits;
+}
+
+// ============================================================
+// BITTA UMUMIY BODY (telefon / kichik planshet / planshet)
+// ============================================================
+
+class _DriverFormBody extends StatelessWidget {
+  final _Layout layout;
+  final File? image;
+  final String? driverName;
+  final String? driverPhoneNumber;
+  final String? licensePlate;
+  final String? unpaidPechatsCount;
+  final String? unpaidPechatsSum;
+  final VoidCallback onTap;
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+  final VoidCallback onRemove;
+  final ValueChanged<String?> onNameSaved;
+  final ValueChanged<String?> onPhoneSaved;
+  final ValueChanged<String?> onPlateSaved;
+
+  const _DriverFormBody({
+    required this.layout,
+    required this.image,
+    required this.driverName,
+    required this.driverPhoneNumber,
+    required this.licensePlate,
+    required this.unpaidPechatsCount,
+    required this.unpaidPechatsSum,
+    required this.onTap,
+    required this.onCamera,
+    required this.onGallery,
+    required this.onRemove,
+    required this.onNameSaved,
+    required this.onPhoneSaved,
+    required this.onPlateSaved,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final myTheme = Theme.of(context).extension<ThemeClass>()!;
+
+    return BlocBuilder<TasksCubit, TasksState>(
+      builder: (context, state) {
+        final identity = _IdentityCard(
+          state: state,
+          image: image,
+          driverName: driverName,
+          driverPhoneNumber: driverPhoneNumber,
+          onCamera: onCamera,
+          onGallery: onGallery,
+          onRemove: onRemove,
+          onNameSaved: onNameSaved,
+          onPhoneSaved: onPhoneSaved,
+        );
+
+        final car = _CarCard(
+          state: state,
+          licensePlate: licensePlate,
+          onPlateSaved: onPlateSaved,
+        );
+
+        return SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.symmetric(
+            vertical: 16.h,
+            horizontal: layout == _Layout.smallTablet ? 30.w : 16.w,
+          ),
+          child: Column(
+            children: [
+              if (layout == _Layout.tablet)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: identity),
+                      SizedBox(width: 16.w),
+                      Expanded(child: car),
+                    ],
+                  ),
+                )
+              else ...[
+                identity,
+                SizedBox(height: 16.h),
+                car,
+              ],
+              SizedBox(height: 16.h),
+              _BalanceCard(
+                driverName: driverName,
+                unpaidPechatsCount: unpaidPechatsCount,
+                unpaidPechatsSum: unpaidPechatsSum,
+              ),
+              SizedBox(height: 16.h),
+              SizedBox(
+                height: 48.h,
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: AppTextFormStyle.buttonStyleBorder(
+                    background: myTheme.globalColor,
+                    foreground: myTheme.textColor,
+                  ),
+                  onPressed: onTap,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        "assets/img_25.png",
+                        width: 15.w,
+                        color: myTheme.textColor,
+                      ),
+                      Text(
+                        driverName == null
+                            ? " Haydovchini saqlash"
+                            : " O'zgarishlarni saqlash",
+                        style: AppTextStyles.style14,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(height: 16.h),
+              SizedBox(
+                height: 48.h,
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: AppTextFormStyle.buttonStyleBorder(
+                    button: true,
+                    background: Colors.transparent,
+                    foreground: myTheme.text,
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: Text("Bekor qilish", style: AppTextStyles.style14),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ============================================================
+// KICHIK QISMLAR
+// ============================================================
+
+class _Card extends StatelessWidget {
+  final Widget child;
+
+  const _Card({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final myTheme = Theme.of(context).extension<ThemeClass>()!;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 16.w),
+      decoration: AppTextFormStyle.container(
+        color: myTheme.textColor,
+        shadow: true,
+        borderColor: myTheme.unselctedColor.withValues(alpha: 0.5),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _CardHeader extends StatelessWidget {
+  final String asset;
+  final String title;
+
+  const _CardHeader({required this.asset, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final myTheme = Theme.of(context).extension<ThemeClass>()!;
+
+    return Row(
+      children: [
+        ContainerWidget(
+          vertical: 40.h,
+          horizontal: 38.w,
+          assets: asset,
+          assetsHorizontal: 20.w,
+          assetsVertical: 20.h,
+          assetsColor: myTheme.globalColor,
+          boxDecoration: AppTextFormStyle.container(
+            color: myTheme.globalColor.withValues(alpha: 0.09),
           ),
         ),
-
-        if (isLoadingShown)
-          Positioned.fill(
-            child: ColoredBox(
-              color: Colors.black87.withValues(alpha: 0.7),
-              child: Center(
-                child: CircularProgressIndicator(color: myTheme.globalColor),
-              ),
-            ),
+        SizedBox(width: 5.w),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 2,
+            textAlign: TextAlign.start,
+            style: AppTextStyles.style12.copyWith(color: myTheme.text),
           ),
+        ),
       ],
     );
   }
 }
 
-// ============================================================
-// TELEFON BODY
-// ============================================================
+class _Label extends StatelessWidget {
+  final String text;
 
-class IsPhoneDriverAddEdit extends StatelessWidget {
+  const _Label(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final myTheme = Theme.of(context).extension<ThemeClass>()!;
+
+    return Text(
+      text,
+      style: AppTextStyles.style13.copyWith(
+        color: myTheme.text,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+}
+
+/// Rasm ko'rinishi + doim ko'rinib turadigan "Kamera" va "Galereya" tugmalari
+class _PhotoSection extends StatelessWidget {
+  final File? image;
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+  final VoidCallback onRemove;
+
+  const _PhotoSection({
+    required this.image,
+    required this.onCamera,
+    required this.onGallery,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final myTheme = Theme.of(context).extension<ThemeClass>()!;
+
+    Widget actionButton(
+      IconData icon,
+      String text,
+      VoidCallback onPressed,
+      Color color,
+      String unText,
+    ) {
+      return Expanded(
+        child: SizedBox(
+          height: 50.h,
+          child: ElevatedButton(
+            style: AppTextFormStyle.buttonStyleBorder(
+              background: myTheme.textColor,
+              foreground: myTheme.text,
+              button: false,
+            ),
+            onPressed: onPressed,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircleAvatar(
+                  backgroundColor: color.withValues(alpha: 0.1),
+                  radius: 20.r,
+                  child: Icon(icon, size: 18.w, color: color),
+                ),
+
+                SizedBox(width: 6.w),
+                Flexible(
+                  child: Column(
+                    mainAxisAlignment: .center,
+                    crossAxisAlignment: .start,
+                    children: [
+                      Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.style13.copyWith(
+                          color: myTheme.text,
+                        ),
+                      ),
+                      Text(
+                        unText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.style10
+                            .copyWith(color: myTheme.text)
+                            .copyWith(fontWeight: .w300),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        // Rasm ko'rinishi (bosilmaydi)
+        DottedBorder(
+          options: RoundedRectDottedBorderOptions(
+            color: myTheme.globalColor.withValues(alpha: 0.5),
+            strokeWidth: 1.5,
+            dashPattern: [5, 2],
+            radius: Radius.circular(16.r),
+          ),
+          child: Container(
+            alignment: Alignment.center,
+            width: double.infinity,
+            height: 120.h,
+            decoration: AppTextFormStyle.container(
+              color: myTheme.globalColor.withValues(alpha: 0.05),
+            ),
+            child: Column(
+              mainAxisAlignment: .center,
+              children: [
+                image != null
+                    ? CircleAvatar(
+                        backgroundImage: FileImage(image!, scale: 1),
+                        radius: 40.r,
+                      )
+                    : CircleAvatar(
+                        backgroundColor: myTheme.globalColor.withValues(
+                          alpha: 0.1,
+                        ),
+                        radius: 40.r,
+                        child: Icon(
+                          Icons.person_outline,
+                          size: 35.w,
+                          color: myTheme.globalColor,
+                        ),
+                      ),
+                SizedBox(height: 5.h),
+                Text(
+                  "PNG,JPG(512 KB gacha)",
+                  style: AppTextStyles.style10.copyWith(
+                    color: myTheme.unselctedColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(height: 10.h),
+        Row(
+          children: [
+            actionButton(
+              Icons.camera_alt_outlined,
+              'Kamera',
+              onCamera,
+              myTheme.globalColor,
+              "Suratga olish",
+            ),
+            SizedBox(width: 10.w),
+            actionButton(
+              Icons.photo_library_outlined,
+              'Galereya',
+              onGallery,
+              myTheme.phonColor,
+              "Tanlash",
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _IdentityCard extends StatelessWidget {
+  final TasksState state;
+  final File? image;
   final String? driverName;
   final String? driverPhoneNumber;
-  final String? licensePlate;
-  final int? id;
-  final String? unpaidPechatsCount;
-  final String? unpaidPechatsSum;
-  final VoidCallback onTap;
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+  final VoidCallback onRemove;
   final ValueChanged<String?> onNameSaved;
   final ValueChanged<String?> onPhoneSaved;
-  final ValueChanged<String?> onPlateSaved;
 
-  const IsPhoneDriverAddEdit({
-    super.key,
-    this.driverName,
-    this.driverPhoneNumber,
-    this.licensePlate,
-    this.id,
-    this.unpaidPechatsCount,
-    this.unpaidPechatsSum,
-    required this.onTap,
+  const _IdentityCard({
+    required this.state,
+    required this.image,
+    required this.driverName,
+    required this.driverPhoneNumber,
+    required this.onCamera,
+    required this.onGallery,
+    required this.onRemove,
     required this.onNameSaved,
     required this.onPhoneSaved,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final myTheme = Theme.of(context).extension<ThemeClass>()!;
+
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _CardHeader(
+            asset: "assets/img_29.png",
+            title: "HAYDOVCHI IDENTIFIKATORLARI",
+          ),
+          SizedBox(height: 10.h),
+          const _Label("Haydovchi fotosurati"),
+          SizedBox(height: 10.h),
+          _PhotoSection(
+            image: image,
+            onCamera: onCamera,
+            onGallery: onGallery,
+            onRemove: onRemove,
+          ),
+          SizedBox(height: 10.h),
+          const _Label("Haydovchi F.I.SH"),
+          SizedBox(height: 5.h),
+          TextFormField(
+            initialValue: driverName,
+            onSaved: onNameSaved,
+            textCapitalization: TextCapitalization.words,
+            style: AppTextStyles.style14.copyWith(color: myTheme.text),
+            decoration: AppTextFormStyle.textFormFild(
+              errorText: _serverError(state, (d) => d.name),
+              color: myTheme.unselctedColor,
+              text: "Masalan: Jasur Olimov",
+              prefix: Padding(
+                padding: EdgeInsets.only(left: 12.w, right: 8.w),
+                child: Icon(
+                  Icons.person_outline,
+                  size: 20.w,
+                  color: myTheme.unselctedColor,
+                ),
+              ),
+            ),
+            validator: (value) => AppValidator.driverName(value: value),
+          ),
+          SizedBox(height: 10.h),
+          const _Label("Aloqa telefon raqami"),
+          SizedBox(height: 5.h),
+          TextFormField(
+            initialValue: _phoneForField(driverPhoneNumber),
+            onSaved: onPhoneSaved,
+            textAlign: TextAlign.start,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')),
+              LengthLimitingTextInputFormatter(12), // "90 123 45 67"
+            ],
+            style: AppTextStyles.style14.copyWith(color: myTheme.text),
+            decoration: AppTextFormStyle.textFormFild(
+              errorText: _serverError(state, (d) => d.phone),
+              color: myTheme.unselctedColor,
+              text: "90 123 45 67",
+              prefix: Padding(
+                padding: EdgeInsets.only(left: 12.w, right: 8.w),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.phone_outlined,
+                      size: 20.w,
+                      color: myTheme.unselctedColor,
+                    ),
+                    SizedBox(width: 5.w),
+                    Text(
+                      "+998",
+                      style: AppTextStyles.style14.copyWith(
+                        color: myTheme.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            validator: (value) => AppValidator.phone(value: value),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CarCard extends StatelessWidget {
+  final TasksState state;
+  final String? licensePlate;
+  final ValueChanged<String?> onPlateSaved;
+
+  const _CarCard({
+    required this.state,
+    required this.licensePlate,
     required this.onPlateSaved,
   });
 
@@ -240,1444 +770,172 @@ class IsPhoneDriverAddEdit extends StatelessWidget {
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
 
-    return BlocBuilder<TasksCubit, TasksState>(
-      builder: (context, state) {
-        return CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 16.w),
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 16.h,
-                        horizontal: 16.w,
-                      ),
-                      decoration: AppTextFormStyle.container(
-                        color: myTheme.textColor,
-                        shadow: true,
-                        borderColor: myTheme.unselctedColor.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              ContainerWidget(
-                                vertical: 40.h,
-                                horizontal: 38.w,
-                                assets: "assets/img_29.png",
-                                assetsHorizontal: 20.w,
-                                assetsVertical: 20.h,
-                                assetsColor: myTheme.globalColor,
-                                boxDecoration: AppTextFormStyle.container(
-                                  color: myTheme.globalColor.withValues(
-                                    alpha: 0.09,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 5.w),
-                              Expanded(
-                                child: Text(
-                                  "HAYDOVCHI IDENTIFIKATORLARI",
-                                  maxLines: 2,
-                                  textAlign: TextAlign.start,
-                                  style: AppTextStyles.style12.copyWith(
-                                    color: myTheme.text,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10.h),
-                          Text(
-                            "Haydovchi F.I.SH",
-                            style: AppTextStyles.style13.copyWith(
-                              color: myTheme.text,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 5.h),
-                          TextFormField(
-                            initialValue: driverName,
-                            onSaved: onNameSaved,
-                            style: AppTextStyles.style14.copyWith(
-                              color: myTheme.text,
-                            ),
-                            decoration: AppTextFormStyle.textFormFild(
-                              errorText:
-                              state is TasksError &&
-                                  state.tokenErorrModel.data != null &&
-                                  state
-                                      .tokenErorrModel
-                                      .data!
-                                      .name
-                                      .isNotEmpty
-                                  ? state.tokenErorrModel.data!.name[0]
-                                  : null,
-                              color: myTheme.unselctedColor,
-                              text: "Masalan: Jasur Olimov",
-                              prefix: Padding(
-                                padding: EdgeInsets.only(
-                                  left: 12.w,
-                                  right: 8.w,
-                                ),
-                                child: Icon(
-                                  Icons.person_outline,
-                                  size: 20.w,
-                                  color: myTheme.unselctedColor,
-                                ),
-                              ),
-                            ),
-                            validator: (value) =>
-                                AppValidator.driverName(value: value),
-                          ),
-                          SizedBox(height: 10.h),
-                          Text(
-                            "Aloqa telefon raqami",
-                            style: AppTextStyles.style13.copyWith(
-                              color: myTheme.text,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 5.h),
-                          TextFormField(
-                            initialValue: driverPhoneNumber?.substring(
-                              4,
-                              driverPhoneNumber?.length,
-                            ),
-                            onSaved: onPhoneSaved,
-                            textAlign: TextAlign.start,
-                            keyboardType: TextInputType.phone,
-                            style: AppTextStyles.style14.copyWith(
-                              color: myTheme.text,
-                            ),
-                            decoration: AppTextFormStyle.textFormFild(
-                              errorText:
-                              state is TasksError &&
-                                  state.tokenErorrModel.data != null &&
-                                  state
-                                      .tokenErorrModel
-                                      .data!
-                                      .phone
-                                      .isNotEmpty
-                                  ? state.tokenErorrModel.data!.phone[0]
-                                  : null,
-                              color: myTheme.unselctedColor,
-                              text: "90 123 45 67",
-                              prefix: Padding(
-                                padding: EdgeInsets.only(
-                                  left: 12.w,
-                                  right: 8.w,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.phone_outlined,
-                                      size: 20.w,
-                                      color: myTheme.unselctedColor,
-                                    ),
-                                    SizedBox(width: 5.w),
-                                    Text(
-                                      "+998",
-                                      style: AppTextStyles.style14.copyWith(
-                                        color: myTheme.text,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            validator: (value) =>
-                                AppValidator.phone(value: value),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 16.h,
-                        horizontal: 16.w,
-                      ),
-                      decoration: AppTextFormStyle.container(
-                        color: myTheme.textColor,
-                        shadow: true,
-                        borderColor: myTheme.unselctedColor.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              ContainerWidget(
-                                vertical: 40.h,
-                                horizontal: 38.w,
-                                assets: "assets/img_21.png",
-                                assetsHorizontal: 20.w,
-                                assetsVertical: 20.h,
-                                assetsColor: myTheme.globalColor,
-                                boxDecoration: AppTextFormStyle.container(
-                                  color: myTheme.globalColor.withValues(
-                                    alpha: 0.09,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 5.w),
-                              Expanded(
-                                child: Text(
-                                  "AVTOMOBIL PARAMETRLARI",
-                                  maxLines: 2,
-                                  style: AppTextStyles.style12.copyWith(
-                                    color: myTheme.text,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10.h),
-                          Text(
-                            "Avtomobil davlat raqami",
-                            style: AppTextStyles.style13.copyWith(
-                              color: myTheme.text,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 5.h),
-                          Container(
-                            decoration: AppTextFormStyle.container(
-                              color: myTheme.text.withValues(alpha: 0.09),
-                            ),
-                            padding: EdgeInsets.symmetric(
-                              vertical: 6.h,
-                              horizontal: 6.w,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    initialValue: AuthRepository.formatPlate(
-                                      licensePlate,
-                                    ),
-                                    keyboardType: TextInputType.visiblePassword,
-                                    textCapitalization:
-                                    TextCapitalization.characters,
-                                    textAlign: TextAlign.center,
-                                    textAlignVertical: TextAlignVertical.center,
-                                    inputFormatters: [PlateFormatter()],
-                                    style: AppTextStyles.style14.copyWith(
-                                      color: myTheme.text,
-                                    ),
-                                    decoration: AppTextFormStyle.licensePlate(
-                                      color: myTheme.unselctedColor,
-                                      text: '40 A777AA',
-                                      errorText:
-                                      state is TasksError &&
-                                          state.tokenErorrModel.data !=
-                                              null &&
-                                          state
-                                              .tokenErorrModel
-                                              .data!
-                                              .carNumber
-                                              .isNotEmpty
-                                          ? state
-                                          .tokenErorrModel
-                                          .data!
-                                          .carNumber[0]
-                                          : null,
-                                    ),
-                                    validator: (value) =>
-                                        AppValidator.licensePlate(value: value),
-                                    onSaved: onPlateSaved,
-                                  ),
-                                ),
-                                SizedBox(width: 6.w),
-                                Container(
-                                  alignment: Alignment.center,
-                                  height: 37.h,
-                                  width: 60.w,
-                                  decoration: AppTextFormStyle.container(
-                                    borderColor: myTheme.text,
-                                    color: myTheme.textColor,
-                                  ),
-                                  child: Text(
-                                    "uz",
-                                    style: AppTextStyles.style16.copyWith(
-                                      color: myTheme.globalColor,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(height: 5.h),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.question_mark,
-                                size: 12.w,
-                                color: myTheme.unselctedColor,
-                              ),
-                              Expanded(
-                                child: Text(
-                                  "Tizimda avtomashinani tezkor qidirish va "
-                                      "identifikatsiya qilish uchun xizmat qiladi",
-                                  style: AppTextStyles.style12.copyWith(
-                                    color: myTheme.unselctedColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 16.h,
-                        horizontal: 16.w,
-                      ),
-                      decoration: AppTextFormStyle.container(
-                        color: myTheme.textColor,
-                        shadow: true,
-                        borderColor: myTheme.unselctedColor.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 16.h,
-                          horizontal: 16.w,
-                        ),
-                        decoration: AppTextFormStyle.container(
-                          color: myTheme.globalColor.withValues(alpha: 0.03),
-                          borderColor: myTheme.globalColor.withValues(
-                            alpha: 0.4,
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ContainerWidget(
-                              vertical: 40.h,
-                              horizontal: 38.w,
-                              assets: driverName == null
-                                  ? "assets/img_30.png"
-                                  : "assets/img_31.png",
-                              assetsHorizontal: 20.w,
-                              assetsVertical: 20.h,
-                              assetsColor: myTheme.globalColor,
-                              boxDecoration: AppTextFormStyle.container(
-                                color: myTheme.globalColor.withValues(
-                                  alpha: 0.1,
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 5.w),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    driverName == null
-                                        ? "Boshlang'ich balans: 0 ta muhr"
-                                        : "Joriy balans: $unpaidPechatsCount ta muhr "
-                                        "(${AuthRepository.formatSum(unpaidPechatsSum.toString())} so'm)",
-                                    style: AppTextStyles.style13.copyWith(
-                                      color: myTheme.globalColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    driverName == null
-                                        ? "Haydovchi qo'shilgandan so'ng, qidiruv "
-                                        "orqali unga har bir mijoz tashrifi "
-                                        "uchun zudlik bilan birinchi muhr "
-                                        "berishingiz mumkin."
-                                        : "Haydovchi ma'lumotlari yangilanganda "
-                                        "to'plangan muhrlar va operatsiyalar "
-                                        "tarixi saqlanib qoladi.",
-                                    style: AppTextStyles.style12.copyWith(
-                                      color: myTheme.text,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 48.h,
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: AppTextFormStyle.buttonStyleBorder(
-                          background: myTheme.globalColor,
-                          foreground: myTheme.textColor,
-                        ),
-                        onPressed: onTap,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Image.asset(
-                              "assets/img_25.png",
-                              width: 15.w,
-                              color: myTheme.textColor,
-                            ),
-                            Text(
-                              driverName == null
-                                  ? " Haydovchini saqlash"
-                                  : " O'zgarishlarni saqlash",
-                              style: AppTextStyles.style14,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 48.h,
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: AppTextFormStyle.buttonStyleBorder(
-                          button: true,
-                          background: Colors.transparent,
-                          foreground: myTheme.text,
-                        ),
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(
-                          "Bekor qilish",
-                          style: AppTextStyles.style14,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _CardHeader(
+            asset: "assets/img_21.png",
+            title: "AVTOMOBIL PARAMETRLARI",
+          ),
+          SizedBox(height: 10.h),
+          const _Label("Avtomobil davlat raqami"),
+          SizedBox(height: 5.h),
+          Container(
+            decoration: AppTextFormStyle.container(
+              color: myTheme.text.withValues(alpha: 0.09),
             ),
-          ],
-        );
-      },
+            padding: EdgeInsets.symmetric(vertical: 6.h, horizontal: 6.w),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    initialValue: AuthRepository.formatPlate(licensePlate),
+                    keyboardType: TextInputType.visiblePassword,
+                    textCapitalization: TextCapitalization.characters,
+                    textAlign: TextAlign.center,
+                    textAlignVertical: TextAlignVertical.center,
+                    inputFormatters: [PlateFormatter()],
+                    style: AppTextStyles.style14.copyWith(color: myTheme.text),
+                    decoration: AppTextFormStyle.licensePlate(
+                      color: myTheme.unselctedColor,
+                      text: '40 A777AA',
+                      errorText: _serverError(state, (d) => d.carNumber),
+                    ),
+                    validator: (value) =>
+                        AppValidator.licensePlate(value: value),
+                    onSaved: onPlateSaved,
+                  ),
+                ),
+                SizedBox(width: 6.w),
+                Container(
+                  alignment: Alignment.center,
+                  height: 37.h,
+                  width: 60.w,
+                  decoration: AppTextFormStyle.container(
+                    borderColor: myTheme.text,
+                    color: myTheme.textColor,
+                  ),
+                  child: Text(
+                    "uz",
+                    style: AppTextStyles.style16.copyWith(
+                      color: myTheme.globalColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 5.h),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.question_mark,
+                size: 12.w,
+                color: myTheme.unselctedColor,
+              ),
+              Expanded(
+                child: Text(
+                  "Tizimda avtomashinani tezkor qidirish va "
+                  "identifikatsiya qilish uchun xizmat qiladi",
+                  style: AppTextStyles.style12.copyWith(
+                    color: myTheme.unselctedColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
-// ============================================================
-// KICHIK PLANSHET BODY
-// ============================================================
-
-class IsSmallTabletDriverAddEdit extends StatelessWidget {
+class _BalanceCard extends StatelessWidget {
   final String? driverName;
-  final String? driverPhoneNumber;
-  final String? licensePlate;
-  final int? id;
   final String? unpaidPechatsCount;
   final String? unpaidPechatsSum;
-  final VoidCallback onTap;
-  final ValueChanged<String?> onNameSaved;
-  final ValueChanged<String?> onPhoneSaved;
-  final ValueChanged<String?> onPlateSaved;
 
-  const IsSmallTabletDriverAddEdit({
-    super.key,
-    this.driverName,
-    this.driverPhoneNumber,
-    this.licensePlate,
-    this.id,
-    this.unpaidPechatsCount,
-    this.unpaidPechatsSum,
-    required this.onTap,
-    required this.onNameSaved,
-    required this.onPhoneSaved,
-    required this.onPlateSaved,
+  const _BalanceCard({
+    required this.driverName,
+    required this.unpaidPechatsCount,
+    required this.unpaidPechatsSum,
   });
 
   @override
   Widget build(BuildContext context) {
     final myTheme = Theme.of(context).extension<ThemeClass>()!;
+    final isNew = driverName == null;
 
-    return BlocBuilder<TasksCubit, TasksState>(
-      builder: (context, state) {
-        return CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 30.w),
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 16.h,
-                        horizontal: 16.w,
-                      ),
-                      decoration: AppTextFormStyle.container(
-                        color: myTheme.textColor,
-                        shadow: true,
-                        borderColor: myTheme.unselctedColor.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              ContainerWidget(
-                                vertical: 40.h,
-                                horizontal: 38.w,
-                                assets: "assets/img_29.png",
-                                assetsHorizontal: 20.w,
-                                assetsVertical: 20.h,
-                                assetsColor: myTheme.globalColor,
-                                boxDecoration: AppTextFormStyle.container(
-                                  color: myTheme.globalColor.withValues(
-                                    alpha: 0.09,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 5.w),
-                              Expanded(
-                                child: Text(
-                                  "HAYDOVCHI IDENTIFIKATORLARI",
-                                  maxLines: 2,
-                                  textAlign: TextAlign.start,
-                                  style: AppTextStyles.style12.copyWith(
-                                    color: myTheme.text,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10.h),
-                          Text(
-                            "Haydovchi F.I.SH",
-                            style: AppTextStyles.style13.copyWith(
-                              color: myTheme.text,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 5.h),
-                          TextFormField(
-                            initialValue: driverName,
-                            onSaved: onNameSaved,
-                            style: AppTextStyles.style14.copyWith(
-                              color: myTheme.text,
-                            ),
-                            decoration: AppTextFormStyle.textFormFild(
-                              errorText:
-                              state is TasksError &&
-                                  state.tokenErorrModel.data != null &&
-                                  state
-                                      .tokenErorrModel
-                                      .data!
-                                      .name
-                                      .isNotEmpty
-                                  ? state.tokenErorrModel.data!.name[0]
-                                  : null,
-                              color: myTheme.unselctedColor,
-                              text: "Masalan: Jasur Olimov",
-                              prefix: Padding(
-                                padding: EdgeInsets.only(
-                                  left: 12.w,
-                                  right: 8.w,
-                                ),
-                                child: Icon(
-                                  Icons.person_outline,
-                                  size: 20.w,
-                                  color: myTheme.unselctedColor,
-                                ),
-                              ),
-                            ),
-                            validator: (value) =>
-                                AppValidator.driverName(value: value),
-                          ),
-                          SizedBox(height: 10.h),
-                          Text(
-                            "Aloqa telefon raqami",
-                            style: AppTextStyles.style13.copyWith(
-                              color: myTheme.text,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 5.h),
-                          TextFormField(
-                            initialValue: driverPhoneNumber?.substring(
-                              4,
-                              driverPhoneNumber?.length,
-                            ),
-                            onSaved: onPhoneSaved,
-                            textAlign: TextAlign.start,
-                            keyboardType: TextInputType.phone,
-                            style: AppTextStyles.style14.copyWith(
-                              color: myTheme.text,
-                            ),
-                            decoration: AppTextFormStyle.textFormFild(
-                              errorText:
-                              state is TasksError &&
-                                  state.tokenErorrModel.data != null &&
-                                  state
-                                      .tokenErorrModel
-                                      .data!
-                                      .phone
-                                      .isNotEmpty
-                                  ? state.tokenErorrModel.data!.phone[0]
-                                  : null,
-                              color: myTheme.unselctedColor,
-                              text: "90 123 45 67",
-                              prefix: Padding(
-                                padding: EdgeInsets.only(
-                                  left: 12.w,
-                                  right: 8.w,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.phone_outlined,
-                                      size: 20.w,
-                                      color: myTheme.unselctedColor,
-                                    ),
-                                    SizedBox(width: 5.w),
-                                    Text(
-                                      "+998",
-                                      style: AppTextStyles.style14.copyWith(
-                                        color: myTheme.text,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            validator: (value) =>
-                                AppValidator.phone(value: value),
-                          ),
-                        ],
-                      ),
+    return _Card(
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 16.w),
+        decoration: AppTextFormStyle.container(
+          color: myTheme.globalColor.withValues(alpha: 0.03),
+          borderColor: myTheme.globalColor.withValues(alpha: 0.4),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ContainerWidget(
+              vertical: 40.h,
+              horizontal: 38.w,
+              assets: isNew ? "assets/img_30.png" : "assets/img_31.png",
+              assetsHorizontal: 20.w,
+              assetsVertical: 20.h,
+              assetsColor: myTheme.globalColor,
+              boxDecoration: AppTextFormStyle.container(
+                color: myTheme.globalColor.withValues(alpha: 0.1),
+              ),
+            ),
+            SizedBox(width: 5.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isNew
+                        ? "Boshlang'ich balans: 0 ta muhr"
+                        // null bo'lsa "null" chiqib ketmasligi uchun ?? ishlatildi
+                        : "Joriy balans: ${unpaidPechatsCount ?? '0'} ta muhr "
+                              "(${AuthRepository.formatSum(unpaidPechatsSum ?? '0')} so'm)",
+                    style: AppTextStyles.style13.copyWith(
+                      color: myTheme.globalColor,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 16.h,
-                        horizontal: 16.w,
-                      ),
-                      decoration: AppTextFormStyle.container(
-                        color: myTheme.textColor,
-                        shadow: true,
-                        borderColor: myTheme.unselctedColor.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              ContainerWidget(
-                                vertical: 40.h,
-                                horizontal: 38.w,
-                                assets: "assets/img_21.png",
-                                assetsHorizontal: 20.w,
-                                assetsVertical: 20.h,
-                                assetsColor: myTheme.globalColor,
-                                boxDecoration: AppTextFormStyle.container(
-                                  color: myTheme.globalColor.withValues(
-                                    alpha: 0.09,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 5.w),
-                              Expanded(
-                                child: Text(
-                                  "AVTOMOBIL PARAMETRLARI",
-                                  maxLines: 2,
-                                  style: AppTextStyles.style12.copyWith(
-                                    color: myTheme.text,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10.h),
-                          Text(
-                            "Avtomobil davlat raqami",
-                            style: AppTextStyles.style13.copyWith(
-                              color: myTheme.text,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 5.h),
-                          Container(
-                            decoration: AppTextFormStyle.container(
-                              color: myTheme.text.withValues(alpha: 0.09),
-                            ),
-                            padding: EdgeInsets.symmetric(
-                              vertical: 6.h,
-                              horizontal: 6.w,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    initialValue: AuthRepository.formatPlate(
-                                      licensePlate,
-                                    ),
-                                    keyboardType: TextInputType.visiblePassword,
-                                    textCapitalization:
-                                    TextCapitalization.characters,
-                                    textAlign: TextAlign.center,
-                                    textAlignVertical: TextAlignVertical.center,
-                                    inputFormatters: [PlateFormatter()],
-                                    style: AppTextStyles.style14.copyWith(
-                                      color: myTheme.text,
-                                    ),
-                                    decoration: AppTextFormStyle.licensePlate(
-                                      color: myTheme.unselctedColor,
-                                      text: '40 A777AA',
-                                      errorText:
-                                      state is TasksError &&
-                                          state.tokenErorrModel.data !=
-                                              null &&
-                                          state
-                                              .tokenErorrModel
-                                              .data!
-                                              .carNumber
-                                              .isNotEmpty
-                                          ? state
-                                          .tokenErorrModel
-                                          .data!
-                                          .carNumber[0]
-                                          : null,
-                                    ),
-                                    validator: (value) =>
-                                        AppValidator.licensePlate(value: value),
-                                    onSaved: onPlateSaved,
-                                  ),
-                                ),
-                                SizedBox(width: 6.w),
-                                Container(
-                                  alignment: Alignment.center,
-                                  height: 37.h,
-                                  width: 60.w,
-                                  decoration: AppTextFormStyle.container(
-                                    borderColor: myTheme.text,
-                                    color: myTheme.textColor,
-                                  ),
-                                  child: Text(
-                                    "uz",
-                                    style: AppTextStyles.style16.copyWith(
-                                      color: myTheme.globalColor,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(height: 5.h),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.question_mark,
-                                size: 12.w,
-                                color: myTheme.unselctedColor,
-                              ),
-                              Expanded(
-                                child: Text(
-                                  "Tizimda avtomashinani tezkor qidirish va "
-                                      "identifikatsiya qilish uchun xizmat qiladi",
-                                  style: AppTextStyles.style12.copyWith(
-                                    color: myTheme.unselctedColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 16.h,
-                        horizontal: 16.w,
-                      ),
-                      decoration: AppTextFormStyle.container(
-                        color: myTheme.textColor,
-                        shadow: true,
-                        borderColor: myTheme.unselctedColor.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 16.h,
-                          horizontal: 16.w,
-                        ),
-                        decoration: AppTextFormStyle.container(
-                          color: myTheme.globalColor.withValues(alpha: 0.03),
-                          borderColor: myTheme.globalColor.withValues(
-                            alpha: 0.4,
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ContainerWidget(
-                              vertical: 40.h,
-                              horizontal: 38.w,
-                              assets: driverName == null
-                                  ? "assets/img_30.png"
-                                  : "assets/img_31.png",
-                              assetsHorizontal: 20.w,
-                              assetsVertical: 20.h,
-                              assetsColor: myTheme.globalColor,
-                              boxDecoration: AppTextFormStyle.container(
-                                color: myTheme.globalColor.withValues(
-                                  alpha: 0.1,
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 5.w),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    driverName == null
-                                        ? "Boshlang'ich balans: 0 ta muhr"
-                                        : "Joriy balans: $unpaidPechatsCount ta muhr "
-                                        "(${AuthRepository.formatSum(unpaidPechatsSum.toString())} so'm)",
-                                    style: AppTextStyles.style13.copyWith(
-                                      color: myTheme.globalColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    driverName == null
-                                        ? "Haydovchi qo'shilgandan so'ng, qidiruv "
-                                        "orqali unga har bir mijoz tashrifi "
-                                        "uchun zudlik bilan birinchi muhr "
-                                        "berishingiz mumkin."
-                                        : "Haydovchi ma'lumotlari yangilanganda "
-                                        "to'plangan muhrlar va operatsiyalar "
-                                        "tarixi saqlanib qoladi.",
-                                    style: AppTextStyles.style12.copyWith(
-                                      color: myTheme.text,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 48.h,
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: AppTextFormStyle.buttonStyleBorder(
-                          background: myTheme.globalColor,
-                          foreground: myTheme.textColor,
-                        ),
-                        onPressed: onTap,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Image.asset(
-                              "assets/img_25.png",
-                              width: 15.w,
-                              color: myTheme.textColor,
-                            ),
-                            Text(
-                              driverName == null
-                                  ? " Haydovchini saqlash"
-                                  : " O'zgarishlarni saqlash",
-                              style: AppTextStyles.style14,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 48.h,
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: AppTextFormStyle.buttonStyleBorder(
-                          button: true,
-                          background: Colors.transparent,
-                          foreground: myTheme.text,
-                        ),
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(
-                          "Bekor qilish",
-                          style: AppTextStyles.style14,
-                        ),
-                      ),
-                    ),
+                  Text(
+                    isNew
+                        ? "Haydovchi qo'shilgandan so'ng, qidiruv "
+                              "orqali unga har bir mijoz tashrifi "
+                              "uchun zudlik bilan birinchi muhr "
+                              "berishingiz mumkin."
+                        : "Haydovchi ma'lumotlari yangilanganda "
+                              "to'plangan muhrlar va operatsiyalar "
+                              "tarixi saqlanib qoladi.",
+                    style: AppTextStyles.style12.copyWith(color: myTheme.text),
                   ),
                 ],
               ),
             ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
 // ============================================================
-// PLANSHET BODY
+// DAVLAT RAQAMI FORMATTERI: "40A777AA" -> "40 A777AA"
 // ============================================================
-
-class IsTabletDriverAddEdit extends StatelessWidget {
-  final String? driverName;
-  final String? driverPhoneNumber;
-  final String? licensePlate;
-  final int? id;
-  final String? unpaidPechatsCount;
-  final String? unpaidPechatsSum;
-
-  final VoidCallback onTap;
-  final ValueChanged<String?> onNameSaved;
-  final ValueChanged<String?> onPhoneSaved;
-  final ValueChanged<String?> onPlateSaved;
-
-  const IsTabletDriverAddEdit({
-    super.key,
-    this.driverName,
-    this.driverPhoneNumber,
-    this.licensePlate,
-    this.id,
-    this.unpaidPechatsCount,
-    this.unpaidPechatsSum,
-
-    required this.onTap,
-    required this.onNameSaved,
-    required this.onPhoneSaved,
-    required this.onPlateSaved,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final myTheme = Theme.of(context).extension<ThemeClass>()!;
-
-    return BlocBuilder<TasksCubit, TasksState>(
-      builder: (context, state) {
-        return CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 16.w),
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 16.h,
-                              horizontal: 16.w,
-                            ),
-                            decoration: AppTextFormStyle.container(
-                              color: myTheme.textColor,
-                              shadow: true,
-                              borderColor: myTheme.unselctedColor.withValues(
-                                alpha: 0.5,
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    ContainerWidget(
-                                      vertical: 40.h,
-                                      horizontal: 38.w,
-                                      assets: "assets/img_29.png",
-                                      assetsHorizontal: 20.w,
-                                      assetsVertical: 20.h,
-                                      assetsColor: myTheme.globalColor,
-                                      boxDecoration:
-                                      AppTextFormStyle.container(
-                                        color: myTheme.globalColor
-                                            .withValues(alpha: 0.09),
-                                      ),
-                                    ),
-                                    SizedBox(width: 5.w),
-                                    Expanded(
-                                      child: Text(
-                                        "HAYDOVCHI IDENTIFIKATORLARI",
-                                        maxLines: 2,
-                                        textAlign: TextAlign.start,
-                                        style: AppTextStyles.style12.copyWith(
-                                          color: myTheme.text,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: 10.h),
-                                Text(
-                                  "Haydovchi F.I.SH",
-                                  style: AppTextStyles.style13.copyWith(
-                                    color: myTheme.text,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                SizedBox(height: 5.h),
-                                TextFormField(
-                                  initialValue: driverName,
-                                  onSaved: onNameSaved,
-                                  style: AppTextStyles.style14.copyWith(
-                                    color: myTheme.text,
-                                  ),
-                                  decoration: AppTextFormStyle.textFormFild(
-                                    errorText:
-                                    state is TasksError &&
-                                        state.tokenErorrModel.data !=
-                                            null &&
-                                        state
-                                            .tokenErorrModel
-                                            .data!
-                                            .name
-                                            .isNotEmpty
-                                        ? state.tokenErorrModel.data!.name[0]
-                                        : null,
-                                    color: myTheme.unselctedColor,
-                                    text: "Masalan: Jasur Olimov",
-                                    prefix: Padding(
-                                      padding: EdgeInsets.only(
-                                        left: 12.w,
-                                        right: 8.w,
-                                      ),
-                                      child: Icon(
-                                        Icons.person_outline,
-                                        size: 20.w,
-                                        color: myTheme.unselctedColor,
-                                      ),
-                                    ),
-                                  ),
-                                  validator: (value) =>
-                                      AppValidator.driverName(value: value),
-                                ),
-                                SizedBox(height: 10.h),
-                                Text(
-                                  "Aloqa telefon raqami",
-                                  style: AppTextStyles.style13.copyWith(
-                                    color: myTheme.text,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                SizedBox(height: 5.h),
-                                TextFormField(
-                                  initialValue: driverPhoneNumber?.substring(
-                                    4,
-                                    driverPhoneNumber?.length,
-                                  ),
-                                  onSaved: onPhoneSaved,
-                                  textAlign: TextAlign.start,
-                                  keyboardType: TextInputType.phone,
-                                  style: AppTextStyles.style14.copyWith(
-                                    color: myTheme.text,
-                                  ),
-                                  decoration: AppTextFormStyle.textFormFild(
-                                    errorText:
-                                    state is TasksError &&
-                                        state.tokenErorrModel.data !=
-                                            null &&
-                                        state
-                                            .tokenErorrModel
-                                            .data!
-                                            .phone
-                                            .isNotEmpty
-                                        ? state.tokenErorrModel.data!.phone[0]
-                                        : null,
-                                    color: myTheme.unselctedColor,
-                                    text: "90 123 45 67",
-                                    prefix: Padding(
-                                      padding: EdgeInsets.only(
-                                        left: 12.w,
-                                        right: 8.w,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.phone_outlined,
-                                            size: 20.w,
-                                            color: myTheme.unselctedColor,
-                                          ),
-                                          SizedBox(width: 5.w),
-                                          Text(
-                                            "+998",
-                                            style: AppTextStyles.style14
-                                                .copyWith(
-                                              color: myTheme.text,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  validator: (value) =>
-                                      AppValidator.phone(value: value),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 16.h),
-                        Flexible(
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 24.h,
-                              horizontal: 16.w,
-                            ),
-                            decoration: AppTextFormStyle.container(
-                              color: myTheme.textColor,
-                              shadow: true,
-                              borderColor: myTheme.unselctedColor.withValues(
-                                alpha: 0.5,
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    ContainerWidget(
-                                      vertical: 40.h,
-                                      horizontal: 38.w,
-                                      assets: "assets/img_21.png",
-                                      assetsHorizontal: 20.w,
-                                      assetsVertical: 20.h,
-                                      assetsColor: myTheme.globalColor,
-                                      boxDecoration:
-                                      AppTextFormStyle.container(
-                                        color: myTheme.globalColor
-                                            .withValues(alpha: 0.09),
-                                      ),
-                                    ),
-                                    SizedBox(width: 5.w),
-                                    Expanded(
-                                      child: Text(
-                                        "AVTOMOBIL PARAMETRLARI",
-                                        maxLines: 2,
-                                        style: AppTextStyles.style12.copyWith(
-                                          color: myTheme.text,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: 10.h),
-                                Text(
-                                  "Avtomobil davlat raqami",
-                                  style: AppTextStyles.style13.copyWith(
-                                    color: myTheme.text,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                SizedBox(height: 5.h),
-                                Container(
-                                  decoration: AppTextFormStyle.container(
-                                    color: myTheme.text.withValues(
-                                      alpha: 0.09,
-                                    ),
-                                  ),
-                                  padding: EdgeInsets.symmetric(
-                                    vertical: 6.h,
-                                    horizontal: 6.w,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: TextFormField(
-                                          initialValue:
-                                          AuthRepository.formatPlate(
-                                            licensePlate,
-                                          ),
-                                          keyboardType:
-                                          TextInputType.visiblePassword,
-                                          textCapitalization:
-                                          TextCapitalization.characters,
-                                          textAlign: TextAlign.center,
-                                          textAlignVertical:
-                                          TextAlignVertical.center,
-                                          inputFormatters: [PlateFormatter()],
-                                          style: AppTextStyles.style14
-                                              .copyWith(color: myTheme.text),
-                                          decoration:
-                                          AppTextFormStyle.licensePlate(
-                                            color: myTheme.unselctedColor,
-                                            text: '40 A777AA',
-                                            errorText:
-                                            state is TasksError &&
-                                                state
-                                                    .tokenErorrModel
-                                                    .data !=
-                                                    null &&
-                                                state
-                                                    .tokenErorrModel
-                                                    .data!
-                                                    .carNumber
-                                                    .isNotEmpty
-                                                ? state
-                                                .tokenErorrModel
-                                                .data!
-                                                .carNumber[0]
-                                                : null,
-                                          ),
-                                          validator: (value) =>
-                                              AppValidator.licensePlate(
-                                                value: value,
-                                              ),
-                                          onSaved: onPlateSaved,
-                                        ),
-                                      ),
-                                      SizedBox(width: 6.w),
-                                      Container(
-                                        alignment: Alignment.center,
-                                        height: 37.h,
-                                        width: 60.w,
-                                        decoration:
-                                        AppTextFormStyle.container(
-                                          borderColor: myTheme.text,
-                                          color: myTheme.textColor,
-                                        ),
-                                        child: Text(
-                                          "uz",
-                                          style: AppTextStyles.style16
-                                              .copyWith(
-                                            color: myTheme.globalColor,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(height: 5.h),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Icon(
-                                      Icons.question_mark,
-                                      size: 12.w,
-                                      color: myTheme.unselctedColor,
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        "Tizimda avtomashinani tezkor qidirish va "
-                                            "identifikatsiya qilish uchun xizmat qiladi",
-                                        style: AppTextStyles.style12.copyWith(
-                                          color: myTheme.unselctedColor,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 16.h,
-                        horizontal: 16.w,
-                      ),
-                      decoration: AppTextFormStyle.container(
-                        color: myTheme.textColor,
-                        shadow: true,
-                        borderColor: myTheme.unselctedColor.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 16.h,
-                          horizontal: 16.w,
-                        ),
-                        decoration: AppTextFormStyle.container(
-                          color: myTheme.globalColor.withValues(alpha: 0.03),
-                          borderColor: myTheme.globalColor.withValues(
-                            alpha: 0.4,
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ContainerWidget(
-                              vertical: 40.h,
-                              horizontal: 38.w,
-                              assets: driverName == null
-                                  ? "assets/img_30.png"
-                                  : "assets/img_31.png",
-                              assetsHorizontal: 20.w,
-                              assetsVertical: 20.h,
-                              assetsColor: myTheme.globalColor,
-                              boxDecoration: AppTextFormStyle.container(
-                                color: myTheme.globalColor.withValues(
-                                  alpha: 0.1,
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 5.w),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    driverName == null
-                                        ? "Boshlang'ich balans: 0 ta muhr"
-                                        : "Joriy balans: $unpaidPechatsCount ta muhr "
-                                        "(${AuthRepository.formatSum(unpaidPechatsSum.toString())} so'm)",
-                                    style: AppTextStyles.style13.copyWith(
-                                      color: myTheme.globalColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    driverName == null
-                                        ? "Haydovchi qo'shilgandan so'ng, qidiruv "
-                                        "orqali unga har bir mijoz tashrifi "
-                                        "uchun zudlik bilan birinchi muhr "
-                                        "berishingiz mumkin."
-                                        : "Haydovchi ma'lumotlari yangilanganda "
-                                        "to'plangan muhrlar va operatsiyalar "
-                                        "tarixi saqlanib qoladi.",
-                                    style: AppTextStyles.style12.copyWith(
-                                      color: myTheme.text,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 48.h,
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: AppTextFormStyle.buttonStyleBorder(
-                          background: myTheme.globalColor,
-                          foreground: myTheme.textColor,
-                        ),
-                        onPressed: onTap,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Image.asset(
-                              "assets/img_25.png",
-                              width: 15.w,
-                              color: myTheme.textColor,
-                            ),
-                            Text(
-                              driverName == null
-                                  ? " Haydovchini saqlash"
-                                  : " O'zgarishlarni saqlash",
-                              style: AppTextStyles.style14,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 48.h,
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: AppTextFormStyle.buttonStyleBorder(
-                          button: false,
-                          background: Colors.transparent,
-                          foreground: myTheme.text,
-                        ),
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(
-                          "Bekor qilish",
-                          style: AppTextStyles.style14,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
 
 class PlateFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue,
-      TextEditingValue newValue,
-      ) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     var raw = newValue.text
         .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
         .toUpperCase();
